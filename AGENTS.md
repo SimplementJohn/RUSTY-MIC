@@ -13,6 +13,7 @@ RUSTY-MIC: filters a microphone and gives the result to a virtual one, in Rust w
 |---|---|
 | Run with made-up devices | `cargo run -p app -- --demo`, or `--demo=panel` for the small window |
 | Run | `cargo run -p app`, with `--tray` for the icon only |
+| Build the program into `build/rusty-mic.exe` | `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` |
 | Format | `cargo fmt` |
 | Lint, as in CI | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Test one crate | `cargo test -p <crate> <filter>` |
