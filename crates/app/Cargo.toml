@@ -21,6 +21,9 @@ log.workspace = true
 ui.workspace = true
 win.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [build-dependencies]
 embed-resource = "3"
 

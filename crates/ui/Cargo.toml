@@ -16,6 +16,7 @@ gpui-kit.workspace = true
 log.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+updater.workspace = true
 win.workspace = true
 
 [dev-dependencies]

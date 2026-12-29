@@ -2,7 +2,7 @@
 
 No dates. The boxes are ticked once the code is there and was tried in the program.
 
-## 0.1
+## 0.2
 
 - [x] Filters: noise suppression, equalizer, compressor, expander, limiter
 - [x] Presets of the program and of the user

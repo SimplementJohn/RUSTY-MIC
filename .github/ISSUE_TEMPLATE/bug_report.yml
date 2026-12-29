@@ -1,0 +1,72 @@
+name: Bug report
+description: Something does not work as it should
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out names, addresses and file paths of yours, also in screenshots: a device can have your name in it.
+        A security problem goes to [Report a vulnerability](https://github.com/SimplementJohn/RUSTY-MIC/security/advisories/new) instead.
+  - type: dropdown
+    id: sound-or-presets
+    attributes:
+      label: Was sound heard that should not be, or did you lose a preset?
+      description: For example a muted microphone that others still hear. These reports come first.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Steps to reproduce and what you saw, with the exact error text if there is one.
+      placeholder: 1. Choose … 2. Click … 3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened.
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: RUSTY-MIC version
+      description: The release or nightly tag, or the commit you built.
+      placeholder: "v0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 25H2"
+    validations:
+      required: true
+  - type: input
+    id: microphone
+    attributes:
+      label: Microphone and cable
+      description: The kind of microphone, how it is connected, and the version of VB-CABLE.
+      placeholder: "USB microphone, 48 kHz, VB-CABLE"
+    validations:
+      required: false
+  - type: input
+    id: programs
+    attributes:
+      label: The program that hears you
+      placeholder: "Discord, Teams, OBS"
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: The filters that are on and their settings, a screenshot without private data.
+    validations:
+      required: false

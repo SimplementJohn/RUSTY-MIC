@@ -1,0 +1,19 @@
+name: Feature request
+description: Something RUSTY-MIC should do
+title: "Feature: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you want to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it should look and behave. RUSTY-MIC stays small, so say why everybody needs it. See "Out of scope" in ROADMAP.md.
+    validations:
+      required: false

@@ -1,11 +1,11 @@
 # cargo-deny: known vulnerabilities, licenses and crate sources of every dependency.
 # Run locally with `cargo deny --locked check licenses sources advisories`.
-# CI runs it in .github/workflows/test.yml.
+# CI runs it in .github/workflows/deny.yml.
 # Docs: https://embarkstudios.github.io/cargo-deny/
 
 [graph]
-# The only platforms we build for. Cargo.lock also lists crates for macOS, which no build here contains.
-targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]
+# The only platform we build for. Cargo.lock also lists crates for other systems, which no build here contains.
+targets = ["x86_64-pc-windows-msvc"]
 all-features = false
 
 [advisories]

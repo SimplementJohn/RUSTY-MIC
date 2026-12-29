@@ -6,7 +6,8 @@ use windows::{
     Win32::{
         Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR},
         System::Registry::{
-            HKEY_CURRENT_USER, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
+            HKEY_CURRENT_USER, REG_DWORD, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW,
+            RegGetValueW, RegSetKeyValueW,
         },
     },
     core::HSTRING,
@@ -53,6 +54,10 @@ pub(crate) fn set_string(key: &str, name: &str, text: &str) -> io::Result<()> {
     set(key, name, REG_SZ, &bytes)
 }
 
+pub(crate) fn set_number(key: &str, name: &str, number: u32) -> io::Result<()> {
+    set(key, name, REG_DWORD, &number.to_le_bytes())
+}
+
 fn set(key: &str, name: &str, kind: REG_VALUE_TYPE, bytes: &[u8]) -> io::Result<()> {
     // SAFETY: the data has the length given.
     done(unsafe {
@@ -70,6 +75,12 @@ fn set(key: &str, name: &str, kind: REG_VALUE_TYPE, bytes: &[u8]) -> io::Result<
 pub(crate) fn delete_value(key: &str, name: &str) -> io::Result<()> {
     // SAFETY: a plain call.
     done(unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(key), &HSTRING::from(name)) })
+}
+
+/// With everything in it. For our own keys only.
+pub(crate) fn delete_key(key: &str) -> io::Result<()> {
+    // SAFETY: a plain call.
+    done(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key)) })
 }
 
 /// What is gone already needs no deleting.

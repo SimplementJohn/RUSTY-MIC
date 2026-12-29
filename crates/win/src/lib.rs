@@ -2,6 +2,7 @@
 
 mod address;
 pub mod i18n;
+pub mod install;
 pub mod naming;
 pub mod priority;
 mod registry;

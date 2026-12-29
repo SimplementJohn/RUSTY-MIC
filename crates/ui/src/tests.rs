@@ -9,7 +9,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use crate::{Choice, Model, ModelEvent, Settings, filters::FilterList};
 
 fn demo(cx: &mut TestAppContext) -> (Entity<Model>, Rc<RefCell<Vec<String>>>) {
-    let model = cx.new(|_| Model::demo());
+    let model = cx.new(Model::demo);
     let asked = Rc::<RefCell<Vec<String>>>::default();
     let heard = asked.clone();
     cx.update(|cx| {
@@ -121,7 +121,7 @@ fn settings_come_back_and_broken_ones_are_kept_aside() {
 #[gpui_kit::test]
 fn a_preset_is_saved_renamed_and_deleted(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
-    let model = cx.new(|cx| Model::new(folder.path().to_owned(), cx));
+    let model = cx.new(|cx| Model::new(folder.path().to_owned(), None, cx));
     model.update(cx, |model, cx| {
         model.edit_filters(|slots| slots.truncate(2), cx);
         model.save_preset_as(" Ma voix ".into(), cx);

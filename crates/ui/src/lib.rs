@@ -11,9 +11,11 @@ mod settings;
 #[cfg(test)]
 mod tests;
 pub mod theme;
+mod updates;
 mod view;
 
 pub use model::{Condition, Model, ModelEvent, built_in_names, preset_name};
 pub use panel::{Panel, PanelEvent};
 pub use settings::{Choice, Settings};
+pub use updates::{State as UpdateState, UpdateEvent, Updates};
 pub use view::MainView;

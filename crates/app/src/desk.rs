@@ -3,7 +3,7 @@
 use std::{path::PathBuf, rc::Rc, time::Duration, time::Instant};
 
 use gpui_kit::*;
-use ui::{Condition, MainView, Model, ModelEvent, Panel, PanelEvent, preset_name, theme};
+use ui::{Condition, MainView, Model, ModelEvent, Panel, PanelEvent, UpdateEvent, UpdateState, preset_name, theme};
 use win::{
     i18n::tr,
     startup,
@@ -21,6 +21,8 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
     OpenWindow,
+    /// The setup needs the file of this program.
+    Quit,
     TogglePanel,
     /// A place in the menu of the icon.
     Pick(usize),
@@ -33,6 +35,10 @@ enum Action {
     Mute,
     Preset(String),
     Startup,
+    /// To the new version, or to its page.
+    Update,
+    CheckForUpdates,
+    AutomaticUpdates,
     Quit,
     Nothing,
 }
@@ -66,8 +72,15 @@ pub fn run(arguments: &Arguments, folder: PathBuf, orders: Mailbox<Order>) {
     application.run(move |cx| {
         theme::dress(cx);
         let model = cx.new(|cx| match demo {
-            Some(_) => Model::demo(),
-            None => Model::new(folder, cx),
+            Some(_) => Model::demo(cx),
+            None => Model::new(folder, Some(crate::version()), cx),
+        });
+        let updates = model.read(cx).updates.clone();
+        updates.update(cx, |updates, cx| {
+            if demo == Some(Demo::Update) {
+                updates.show_demo(cx);
+            }
+            updates.follow(cx);
         });
         let tray = demo.is_none().then(|| {
             let sender = orders.clone();
@@ -104,8 +117,18 @@ pub fn run(arguments: &Arguments, folder: PathBuf, orders: Mailbox<Order>) {
 
 impl Desk {
     fn new(model: Entity<Model>, tray: Option<Rc<Tray>>, cx: &mut Context<Self>) -> Self {
+        let updates = model.read(cx).updates.clone();
         let events = vec![
             cx.observe(&model, |this, _, cx| this.tell_tray(cx)),
+            cx.observe(&updates, |this, _, cx| this.tell_tray(cx)),
+            cx.subscribe(&updates, |this, _, event, cx| match event {
+                UpdateEvent::Restart(program) => {
+                    let has_window = this.main.is_some_and(|main| main.update(cx, |_, _, _| ()).is_ok());
+                    crate::go_on_with(program.clone(), !has_window);
+                    cx.quit();
+                }
+                UpdateEvent::Says(_) => {}
+            }),
             cx.subscribe(&model, |this, _, event, cx| {
                 // The question needs the large window. It reads what was asked when it opens.
                 if matches!(event, ModelEvent::AsksFor(_)) {
@@ -130,6 +153,7 @@ impl Desk {
     fn take(&mut self, order: Order, cx: &mut Context<Self>) {
         match order {
             Order::OpenWindow => self.open_window(cx),
+            Order::Quit => cx.quit(),
             Order::TogglePanel => self.toggle_panel(cx),
             Order::Pick(place) => match self.actions.get(place).cloned().unwrap_or(Action::Nothing) {
                 Action::Open => self.open_window(cx),
@@ -141,6 +165,20 @@ impl Desk {
                     }
                     self.tell_tray(cx);
                 }
+                Action::Update => {
+                    let updates = self.model.read(cx).updates.clone();
+                    updates.update(cx, |updates, cx| updates.go_on(cx));
+                }
+                Action::CheckForUpdates => {
+                    // The answer shows in the window.
+                    self.open_window(cx);
+                    let updates = self.model.read(cx).updates.clone();
+                    updates.update(cx, |updates, cx| updates.check(true, cx));
+                }
+                Action::AutomaticUpdates => self.model.update(cx, |model, cx| {
+                    let is_on = model.updates.read(cx).is_automatic;
+                    model.set_automatic_updates(!is_on, cx);
+                }),
                 Action::Quit => cx.quit(),
                 Action::Nothing => {}
             },
@@ -178,6 +216,27 @@ impl Desk {
             entry(tr("Démarrer avec Windows", "Start with Windows").into(), starts),
             Action::Startup,
         ));
+        let updates = model.updates.read(cx);
+        lines.push((
+            entry(
+                tr("Mises à jour automatiques", "Automatic updates").into(),
+                updates.is_automatic,
+            ),
+            Action::AutomaticUpdates,
+        ));
+        let (text, action) = match (updates.state(), updates.in_words()) {
+            (UpdateState::Ready(_), Some(text)) => {
+                (format!("{text} : {}", tr("redémarrer", "restart")), Action::Update)
+            }
+            (UpdateState::Available(_), Some(text)) => (text, Action::Update),
+            (UpdateState::Downloading { .. }, Some(text)) => (text, Action::Nothing),
+            _ => (
+                tr("Rechercher une mise à jour", "Check for updates").to_owned(),
+                Action::CheckForUpdates,
+            ),
+        };
+        lines.push((entry(text, false), action));
+        lines.push((Item::Line, Action::Nothing));
         lines.push((entry(tr("Quitter", "Quit").into(), false), Action::Quit));
         let (items, actions) = lines.into_iter().unzip();
         tray.set_menu(items);

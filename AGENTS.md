@@ -11,7 +11,8 @@ RUSTY-MIC: filters a microphone and gives the result to a virtual one, in Rust w
 
 | Task | Command |
 |---|---|
-| Run with made-up devices | `cargo run -p app -- --demo`, or `--demo=panel` for the small window |
+| Run with made-up devices | `cargo run -p app -- --demo`, `--demo=panel` for the small window, `--demo=update` for a new version, `--demo=setup` and `--demo=uninstall` for the setup |
+| Install and uninstall without a window | `rusty-mic.exe --install --quiet`, `--uninstall --quiet`. `--quit` ends the running copy |
 | Run | `cargo run -p app`, with `--tray` for the icon only |
 | Build the program into `build/rusty-mic-<version>.exe` | `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` |
 | Format | `cargo fmt` |
@@ -19,6 +20,9 @@ RUSTY-MIC: filters a microphone and gives the result to a virtual one, in Rust w
 | Test one crate | `cargo test -p <crate> <filter>` |
 | Test everything | `cargo t` |
 | Dependencies | `cargo deny --locked check licenses sources advisories` |
+| Notices of the dependencies, as in CI | `python .github/scripts/third_party_licenses.py --check` |
+| CI scripts | `cd .github/scripts && python -m unittest` |
+| Is a pull request ready for review | `python .github/scripts/pr_gate.py --dry-run <PR number>`. It wants a Summary, Tests, and a screenshot for a change of the code in `crates/ui/`. The labels `gate: no visual` and `gate: skip` are for maintainers only |
 | Devices, levels and gaps, without a window | `cargo run -p audio --example probe -- <part of the microphone's name> <seconds>` |
 | How late the sound is, with a cable | `cargo run --release -p audio --example latency -- <microphone> <seconds>` |
 | How late VB-CABLE is by itself (plays a soft noise into it) | `cargo run --release -p audio --example cable` |
@@ -52,7 +56,10 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Finding devices and the cable | `crates/audio/src/devices.rs` |
 | Threads of the sound, starting again | `crates/audio/src/engine.rs`, `streams.rs` |
 | Clocks that differ, delay | `crates/audio/src/feeder.rs` |
+| Finding, checking and downloading updates | `crates/updater`; when it looks and what the window says in `crates/ui/src/updates.rs` |
+| Setup and uninstallation: the steps, their window | `crates/app/src/setup.rs`, `wizard.rs`; files and registry in `crates/win/src/install.rs` |
 | Name of the cable, start with Windows, tray, one instance | `crates/win` |
+| Release, its files and its signature | `.github/workflows/build.yml`; what it signs is `message` in `crates/updater/src/signature.rs` |
 
 ## Crate layers
 
@@ -61,7 +68,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Program | `app` | everything below |
 | Views | `ui` | the base |
 | Sound | `audio` | `dsp`, `win` |
-| Base | `dsp`, `win` | none of ours |
+| Base | `dsp`, `updater`, `win` | none of ours |
 
 GPUI is used only in `app` and `ui`.
 

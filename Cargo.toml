@@ -1,15 +1,20 @@
 [workspace]
-members = ["crates/app", "crates/audio", "crates/dsp", "crates/ui", "crates/win"]
+members = ["crates/app", "crates/audio", "crates/dsp", "crates/ui", "crates/updater", "crates/win"]
 resolver = "2"
 
 [workspace.package]
 edition = "2024"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 publish = false
 repository = "https://github.com/SimplementJohn/RUSTY-MIC"
 
 [workspace.dependencies]
+aws-lc-rs = "1"
+base64 = "0.22"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "system-proxy"] }
+rustls = { version = "0.23", default-features = false }
+semver = "1"
 log = "0.4"
 gpui-kit = "=1.1.0"
 nnnoiseless = { version = "0.5", default-features = false }
@@ -47,6 +52,7 @@ windows = { version = "0.62", features = [
 audio = { path = "crates/audio" }
 dsp = { path = "crates/dsp" }
 ui = { path = "crates/ui" }
+updater = { path = "crates/updater" }
 win = { path = "crates/win" }
 
 [workspace.lints.clippy]

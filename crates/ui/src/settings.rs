@@ -32,6 +32,8 @@ pub struct Settings {
     /// Ids of the devices.
     pub microphone: Option<String>,
     pub headphones: Option<String>,
+    /// New versions are looked for only when the user asks.
+    pub no_automatic_updates: bool,
     /// By the id of the microphone.
     pub choices: BTreeMap<String, Choice>,
 }

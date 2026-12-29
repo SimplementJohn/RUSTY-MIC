@@ -14,7 +14,7 @@ use gpui_kit::{
 use win::i18n::tr;
 
 use crate::{
-    Condition, Model, ModelEvent,
+    Condition, Model, ModelEvent, UpdateEvent, UpdateState, Updates,
     controls::Controls,
     dialogs,
     filters::{FilterList, Selected},
@@ -31,7 +31,7 @@ pub struct MainView {
     filters: Entity<FilterList>,
     controls: Entity<Controls>,
     meters: Entity<Meters>,
-    _events: [Subscription; 3],
+    _events: [Subscription; 5],
 }
 
 /// Of the condition: its colour and its words.
@@ -101,6 +101,19 @@ impl MainView {
             cx.subscribe_in(&filters, window, |this, _, Selected(index), window, cx| {
                 this.controls
                     .update(cx, |controls, cx| controls.show(*index, window, cx));
+            }),
+        ];
+        let updates = model.read(cx).updates.clone();
+        let [observed, subscribed, chosen] = events;
+        let events = [
+            observed,
+            subscribed,
+            chosen,
+            cx.observe(&updates, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&updates, window, |_, _, event, window, cx| {
+                if let UpdateEvent::Says(text) = event {
+                    window.push_notification(Notification::info(*text), cx);
+                }
             }),
         ];
         let first = filters.read(cx).selected(cx);
@@ -384,6 +397,66 @@ impl MainView {
         )
     }
 
+    /// The new version. Nothing restarts without a click.
+    fn update_strip(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let updates = self.model.read(cx).updates.clone();
+        let read = updates.read(cx);
+        let state = read.strip()?.clone();
+        let mut text = read.in_words()?;
+        if let UpdateState::Downloading {
+            percent: Some(percent), ..
+        } = state
+        {
+            text = format!("{text} : {percent} %");
+        }
+        let action = |id: &'static str, label: &'static str, run: fn(&mut Updates, &mut Context<Updates>)| {
+            let updates = updates.clone();
+            Button::new(id)
+                .label(label)
+                .on_click(move |_, _, cx| updates.update(cx, run))
+        };
+        let later = || action("update-later", tr("Plus tard", "Later"), Updates::postpone).ghost();
+        let buttons = match state {
+            UpdateState::Ready(_) => vec![
+                action("update-news", tr("Nouveautés", "What's new"), |updates, _| {
+                    updates.open_page()
+                })
+                .ghost(),
+                later(),
+                action("update-go", tr("Redémarrer", "Restart"), |updates, cx| {
+                    updates.go_on(cx)
+                })
+                .primary()
+                .tooltip(tr(
+                    "Le micro se coupe environ deux secondes",
+                    "The microphone stops for about two seconds",
+                )),
+            ],
+            UpdateState::Available(_) => vec![
+                later(),
+                action("update-go", tr("Télécharger", "Download"), |updates, cx| {
+                    updates.go_on(cx)
+                })
+                .primary(),
+            ],
+            _ => vec![],
+        };
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(theme::card_border())
+                .bg(theme::card())
+                .child(div().flex_1().min_w_0().truncate().child(text))
+                .children(buttons),
+        )
+    }
+
     /// What is missing before other programs hear the filtered microphone.
     fn notice(&self, cx: &mut Context<Self>) -> Option<Div> {
         let model = self.model.read(cx);
@@ -596,6 +669,7 @@ impl Render for MainView {
                     .child(self.devices(cx))
                     .child(self.state(cx)),
             )
+            .children(self.update_strip(cx))
             .children(self.notice(cx))
             .child(self.preset_bar(cx))
             .child(

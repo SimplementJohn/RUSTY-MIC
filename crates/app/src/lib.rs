@@ -3,8 +3,14 @@
 mod arguments;
 mod desk;
 mod mailbox;
+mod setup;
+mod wizard;
 
-use std::process::ExitCode;
+use std::{
+    path::PathBuf,
+    process::{Command, ExitCode},
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+};
 
 use win::{
     i18n, naming,
@@ -12,7 +18,7 @@ use win::{
     window,
 };
 
-use arguments::Arguments;
+use arguments::{Arguments, Demo};
 use desk::Order;
 use mailbox::Mailbox;
 
@@ -22,6 +28,14 @@ const PROGRAM: &str = "RustyMic";
 
 pub fn version() -> &'static str {
     env!("RUSTY_MIC_VERSION")
+}
+
+fn logo() -> Arc<gpui_kit::Image> {
+    static LOGO: LazyLock<Arc<gpui_kit::Image>> = LazyLock::new(|| {
+        let bytes = include_bytes!("../assets/icon/rusty-mic-256.png");
+        Arc::new(gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, bytes.to_vec()))
+    });
+    LOGO.clone()
 }
 
 pub fn start(line: Vec<String>) -> ExitCode {
@@ -36,12 +50,31 @@ pub fn start(line: Vec<String>) -> ExitCode {
     if let Some((id, name)) = &arguments.name_cable {
         return name_cable(id, name);
     }
+    if arguments.quit {
+        return setup::quit();
+    }
+    match arguments.demo {
+        Some(Demo::Setup) => return wizard::run(wizard::Page::Welcome, true),
+        Some(Demo::Uninstall) => return wizard::run(wizard::Page::Remove, true),
+        _ => {}
+    }
+    if arguments.uninstall {
+        return setup::uninstall(arguments.has_no_window);
+    }
+    let is_setup = || std::env::current_exe().is_ok_and(|program| setup::is_setup(&program));
+    if arguments.install || (arguments.demo.is_none() && is_setup()) {
+        return setup::install(arguments.has_no_window);
+    }
     let orders = Mailbox::default();
     let mut receiver = None;
     if arguments.demo.is_none() {
         let sender = orders.clone();
-        // A second start shows the window of the first one.
-        match single_instance::start(PROGRAM, &line, move |_| sender.send(Order::OpenWindow)) {
+        // A second start shows the window of the first one, unless it is there to end it.
+        let tell = move |line: Vec<String>| {
+            let quits = line.iter().any(|word| word == arguments::QUIT);
+            sender.send(if quits { Order::Quit } else { Order::OpenWindow });
+        };
+        match single_instance::start(PROGRAM, &line, tell) {
             Start::Sent => return ExitCode::SUCCESS,
             Start::Alone(alone) => receiver = alone,
         }
@@ -55,8 +88,21 @@ pub fn start(line: Vec<String>) -> ExitCode {
         return ExitCode::FAILURE;
     };
     desk::run(&arguments, folder, orders);
+    // Before the next program starts: it would else find this one, and end.
     drop(receiver);
+    if let Some((program, is_quiet)) = NEXT.lock().unwrap_or_else(PoisonError::into_inner).take()
+        && let Err(error) = Command::new(program).args(is_quiet.then_some("--tray")).spawn()
+    {
+        log::error!("the new version does not start: {error}");
+    }
     ExitCode::SUCCESS
+}
+
+/// Started after the end of this program, and whether without a window.
+static NEXT: Mutex<Option<(PathBuf, bool)>> = Mutex::new(None);
+
+fn go_on_with(program: PathBuf, is_quiet: bool) {
+    *NEXT.lock().unwrap_or_else(PoisonError::into_inner) = Some((program, is_quiet));
 }
 
 /// As administrator. Only the cable: whoever starts this could else rename any device.

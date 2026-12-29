@@ -7,7 +7,7 @@ use dsp::{Filter, Preset, Problem, Slot, Store, built_in};
 use gpui_kit::*;
 use win::{i18n::tr, naming};
 
-use crate::{Choice, Settings};
+use crate::{Choice, Settings, Updates};
 
 /// Between two looks at the devices and the state of the sound.
 const LOOK: Duration = Duration::from_secs(2);
@@ -52,6 +52,7 @@ pub struct Model {
     pub is_renaming: bool,
     /// A preset that waits for the answer of the user, for a window that opens after the question.
     pub asked: Option<String>,
+    pub updates: Entity<Updates>,
     has_looked: bool,
     state: State,
     saving: Option<Task<()>>,
@@ -93,12 +94,13 @@ fn look() -> Devices {
 }
 
 impl Model {
-    pub fn new(folder: PathBuf, cx: &mut Context<Self>) -> Self {
+    /// `version`: of the running program. `None` for tests: updates are never looked for.
+    pub fn new(folder: PathBuf, version: Option<&'static str>, cx: &mut Context<Self>) -> Self {
         let settings = Settings::load(&folder);
         let engine = Engine::start()
             .inspect_err(|error| log::error!("no sound: {error}"))
             .ok();
-        let mut model = Self::with(settings, engine);
+        let mut model = Self::with(settings, engine, version, cx);
         model.presets = Store::new(folder.join("presets")).list();
         model.folder = Some(folder);
         model._look = Some(cx.spawn(async move |this, cx| {
@@ -114,8 +116,10 @@ impl Model {
         model
     }
 
-    fn with(settings: Settings, engine: Option<Engine>) -> Self {
+    fn with(settings: Settings, engine: Option<Engine>, version: Option<&'static str>, cx: &mut Context<Self>) -> Self {
+        let is_automatic = !settings.no_automatic_updates;
         Self {
+            updates: cx.new(|_| Updates::new(version, is_automatic)),
             folder: None,
             engine,
             settings,
@@ -137,13 +141,13 @@ impl Model {
     }
 
     /// Made-up devices and presets, for pictures and tests.
-    pub fn demo() -> Self {
+    pub fn demo(cx: &mut Context<Self>) -> Self {
         let device = |id: &str, name: &str, hardware: &str| Device {
             id: id.to_owned(),
             name: name.to_owned(),
             hardware: hardware.to_owned(),
         };
-        let mut model = Self::with(Settings::default(), None);
+        let mut model = Self::with(Settings::default(), None, None, cx);
         model.microphones = vec![
             device("a", "Microphone (Studio One)", "Studio One"),
             device("b", "Microphone (Webcam)", "Webcam"),
@@ -516,6 +520,17 @@ impl Model {
             });
         })
         .detach();
+    }
+
+    pub fn set_automatic_updates(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.settings.no_automatic_updates = !on;
+        self.updates.update(cx, |updates, cx| {
+            updates.is_automatic = on;
+            if on {
+                updates.check(false, cx);
+            }
+        });
+        self.save(cx);
     }
 
     // The settings on the disk.

@@ -1,6 +1,6 @@
 //! Starting with Windows, only when the user asks for it.
 
-use std::io;
+use std::{io, path::Path};
 
 use crate::registry;
 
@@ -15,8 +15,12 @@ pub fn set(name: &str, argument: &str, on: bool) -> io::Result<()> {
     if !on {
         return registry::delete_value(RUN, name);
     }
-    let program = std::env::current_exe()?;
-    registry::set_string(RUN, name, &format!("\"{}\" {argument}", program.display()))
+    set_program(RUN, name, &std::env::current_exe()?, argument)
+}
+
+/// With another program than this one, in this list of what starts.
+pub(crate) fn set_program(list: &str, name: &str, program: &Path, argument: &str) -> io::Result<()> {
+    registry::set_string(list, name, &format!("\"{}\" {argument}", program.display()))
 }
 
 #[cfg(test)]

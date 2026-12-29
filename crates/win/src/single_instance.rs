@@ -3,14 +3,14 @@
 //! The first has a hidden window that takes the message. Windows lets only programs of the same desktop reach it, and
 //! none with fewer rights: whoever can send a command line here could as well start the program with it.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use windows::{
     Win32::{
         Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, WAIT_ABANDONED, WAIT_OBJECT_0, WPARAM},
         System::{
             DataExchange::COPYDATASTRUCT,
-            Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject},
+            Threading::{CreateMutexW, OpenProcess, PROCESS_SYNCHRONIZE, ReleaseMutex, WaitForSingleObject},
         },
         UI::WindowsAndMessaging::{
             AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW,
@@ -91,12 +91,65 @@ impl Drop for Turn {
     }
 }
 
-fn send(name: &str, arguments: &[String]) -> bool {
-    let class = HSTRING::from(name);
-    // SAFETY: the class name ends with a NUL.
-    let Ok(first) = (unsafe { FindWindowExW(Some(HWND_MESSAGE), None, &class, PCWSTR::null()) }) else {
-        return false;
+/// How [`stop`] ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stop {
+    /// Nobody was there.
+    Absent,
+    Ended,
+    /// It does not know the word, does not answer, or belongs to an administrator.
+    StillRuns,
+}
+
+/// Gives the running program this command line, which asks it to quit, and waits for its end. It is never ended by
+/// force: it may be writing the settings of the user. Not on the thread of the windows.
+pub fn stop(name: &str, arguments: &[String], patience: Duration) -> Stop {
+    // One that starts at this moment has its window after its turn.
+    let turn = Turn::wait(name);
+    let Some(first) = find(name) else {
+        return Stop::Absent;
     };
+    let mut process = 0;
+    // SAFETY: plain queries. The handle is closed below. It is opened before the message: afterwards, the number could
+    // already belong to another program.
+    let process = unsafe {
+        GetWindowThreadProcessId(first, Some(&mut process));
+        OpenProcess(PROCESS_SYNCHRONIZE, false, process)
+    };
+    let Ok(process) = process else {
+        return if find(name).is_some() {
+            Stop::StillRuns
+        } else {
+            Stop::Absent
+        };
+    };
+    send_to(first, arguments);
+    drop(turn);
+    let patience = u32::try_from(patience.as_millis()).unwrap_or(u32::MAX - 1);
+    // SAFETY: the handle is ours, and closed once.
+    let end = unsafe {
+        let end = WaitForSingleObject(process, patience);
+        _ = CloseHandle(process);
+        end
+    };
+    if end == WAIT_OBJECT_0 {
+        Stop::Ended
+    } else {
+        Stop::StillRuns
+    }
+}
+
+fn send(name: &str, arguments: &[String]) -> bool {
+    find(name).is_some_and(|first| send_to(first, arguments))
+}
+
+/// The hidden window of the program that runs.
+fn find(name: &str) -> Option<HWND> {
+    // SAFETY: the class name ends with a NUL.
+    unsafe { FindWindowExW(Some(HWND_MESSAGE), None, &HSTRING::from(name), PCWSTR::null()) }.ok()
+}
+
+fn send_to(first: HWND, arguments: &[String]) -> bool {
     // No argument contains a NUL.
     let text: Vec<u16> = arguments
         .iter()
@@ -195,6 +248,52 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW};
 
     use super::*;
+
+    /// Of the program that `a_program_is_asked_to_quit` starts.
+    const CHILD: &str = "RUSTY_MIC_TEST_CHILD";
+
+    /// Not a test of its own: a program that quits when it is told to.
+    #[test]
+    fn child() {
+        let Ok(name) = std::env::var(CHILD) else { return };
+        let (sender, received) = mpsc::channel();
+        let Start::Alone(Some(_receiver)) = start(&name, &[], move |line| sender.send(line).unwrap()) else {
+            panic!("somebody else answers");
+        };
+        let mut message = MSG::default();
+        let begin = std::time::Instant::now();
+        // It ends by itself if the test forgets it.
+        while begin.elapsed() < Duration::from_secs(20) && received.try_recv() != Ok(vec!["--quit".to_owned()]) {
+            // SAFETY: plain message loop.
+            unsafe {
+                while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&message);
+                }
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn a_program_is_asked_to_quit() {
+        let name = format!("RustyMicTest-quit-{}", std::process::id());
+        let ask = |word: &str, patience| stop(&name, &[word.to_owned()], Duration::from_millis(patience));
+        assert_eq!(ask("--quit", 100), Stop::Absent);
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "single_instance::tests::child"])
+            .env(CHILD, &name)
+            .spawn()
+            .unwrap();
+        let begin = std::time::Instant::now();
+        while find(&name).is_none() && begin.elapsed() < Duration::from_secs(10) {
+            thread::sleep(Duration::from_millis(5));
+        }
+        // An older one that does not know the word.
+        assert_eq!(ask("--what", 200), Stop::StillRuns);
+        assert_eq!(ask("--quit", 10_000), Stop::Ended);
+        assert!(child.wait().unwrap().success());
+        assert_eq!(ask("--quit", 100), Stop::Absent);
+    }
 
     #[test]
     fn a_second_start_gives_its_command_line_to_the_first() {
