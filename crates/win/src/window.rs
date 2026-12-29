@@ -9,7 +9,9 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, RECT, WPARAM},
-        Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute},
+        Graphics::Dwm::{
+            DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+        },
         System::LibraryLoader::GetModuleHandleW,
         UI::{
             HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi},
@@ -84,6 +86,20 @@ pub fn set_dark_title(hwnd: isize, dark: bool) {
             DWMWA_USE_IMMERSIVE_DARK_MODE,
             (&raw const dark).cast(),
             size_of::<BOOL>() as u32,
+        )
+    };
+}
+
+/// The corners and the shadow of Windows 11, for a window without a title bar. Older systems ignore it.
+pub fn set_round_corners(hwnd: isize) {
+    let round = DWMWCP_ROUND;
+    // SAFETY: the value has the size given with it; an invalid window makes the call fail.
+    _ = unsafe {
+        DwmSetWindowAttribute(
+            handle(hwnd),
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&raw const round).cast(),
+            size_of_val(&round) as u32,
         )
     };
 }

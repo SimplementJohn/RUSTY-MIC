@@ -233,11 +233,7 @@ impl Model {
     pub fn levels(&self) -> Levels {
         match &self.engine {
             Some(engine) => engine.take_levels(),
-            // Of the demonstration.
-            None => Levels {
-                before: 0.42,
-                after: 0.21,
-            },
+            None => Levels::default(),
         }
     }
 
@@ -521,6 +517,16 @@ impl Model {
             });
         })
         .detach();
+    }
+
+    /// The small window stays in its corner when the large one is closed.
+    pub fn is_floating(&self) -> bool {
+        !self.settings.no_floating_panel
+    }
+
+    pub fn set_floating(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.settings.no_floating_panel = !on;
+        self.save(cx);
     }
 
     pub fn set_automatic_updates(&mut self, on: bool, cx: &mut Context<Self>) {

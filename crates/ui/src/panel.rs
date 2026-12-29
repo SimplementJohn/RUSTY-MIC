@@ -1,7 +1,11 @@
 //! The small window that the icon near the clock opens.
 
 use gpui_kit::{
-    component::{button::Button, menu::DropdownMenu as _},
+    component::{
+        Icon, Sizable as _,
+        button::{Button, ButtonVariants as _},
+        menu::DropdownMenu as _,
+    },
     prelude::*,
     *,
 };
@@ -9,14 +13,14 @@ use win::i18n::tr;
 
 use crate::{
     Model,
-    meter::Meters,
-    preset_name, theme,
+    curve::Curve,
+    icons, info, preset_name, theme,
     view::{in_words, mute_tile, preset_menu},
 };
 
 pub struct Panel {
     model: Entity<Model>,
-    meters: Entity<Meters>,
+    curve: Entity<Curve>,
     _events: [Subscription; 2],
 }
 
@@ -25,12 +29,14 @@ pub enum PanelEvent {
     WantsWindow,
     /// The user clicked elsewhere.
     Left,
+    /// The user sent it away.
+    Hides,
 }
 
 impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
-    pub const SIZE: Size<Pixels> = size(px(330.), px(286.));
+    pub const SIZE: Size<Pixels> = size(px(330.), px(264.));
 
     pub fn new(model: Entity<Model>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut was_active = false;
@@ -42,7 +48,7 @@ impl Panel {
             }
         });
         Self {
-            meters: cx.new(|cx| Meters::new(model.clone(), true, cx)),
+            curve: cx.new(|cx| Curve::new(model.clone(), true, cx)),
             _events: [cx.observe(&model, |_, _, cx| cx.notify()), watch],
             model,
         }
@@ -53,72 +59,99 @@ impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
         let (colour, state) = in_words(model);
-        let name = model.microphone().map(|device| device.name.clone()).unwrap_or_default();
-        let preset = preset_name(model.preset());
+        let preset = model.preset().to_owned();
         let has_changes = model.has_changes();
         let output = model.output_name();
         let this = self.model.clone();
+        let tool = |id: &'static str, icon: Icon, tip: &'static str| {
+            Button::new(id)
+                .ghost()
+                .small()
+                .icon(icon)
+                .tooltip(tip)
+                .accessibility_label(tip)
+        };
         div()
             .size_full()
             .flex()
             .flex_col()
             .justify_between()
-            .p(px(16.))
-            .border_1()
-            .border_color(theme::card_border())
+            .p(px(12.))
             .bg(theme::card())
             .text_color(theme::text())
             .font_family(theme::FONT)
             .text_size(px(14.))
             .child(
                 div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().size(px(9.)).flex_none().rounded_full().bg(colour))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .child(div().size(px(9.)).flex_none().rounded_full().bg(colour))
-                            .child(div().truncate().font_weight(FontWeight::SEMIBOLD).child(state)),
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(state),
                     )
-                    .child(div().truncate().text_color(theme::faint()).child(name)),
+                    .child(
+                        tool("open", icons::enlarge(), tr("Ouvrir les réglages", "Open the settings"))
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::WantsWindow))),
+                    )
+                    .child(
+                        tool(
+                            "hide",
+                            icons::close(),
+                            tr("Masquer : les filtres continuent", "Hide: the filters go on"),
+                        )
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Hides))),
+                    ),
             )
+            .child(self.curve.clone())
+            .child(
+                Button::new("preset")
+                    .w_full()
+                    .icon(icons::preset(&preset))
+                    .label(if has_changes {
+                        format!("{} •", preset_name(&preset))
+                    } else {
+                        preset_name(&preset)
+                    })
+                    .dropdown_caret(true)
+                    .dropdown_menu(move |menu, _, cx| preset_menu(&this, menu, cx).max_h(px(170.))),
+            )
+            .child(mute_tile(model).w_full().on_click(cx.listener(|this, _, _, cx| {
+                this.model.update(cx, |model, cx| model.set_muted(!model.is_muted, cx));
+            })))
             .children(output.map(|(name, _)| {
                 div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(12.))
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .flex_none()
                             .text_color(theme::faint())
-                            .child(tr("À sélectionner dans vos applications", "To select in your programs")),
+                            .child(tr("À sélectionner :", "To select:")),
                     )
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .truncate()
                             .font_weight(FontWeight::BOLD)
                             .text_color(theme::accent())
                             .child(name),
                     )
+                    .child(info(
+                        "about-output",
+                        tr(
+                            "Choisissez ce micro dans Discord, Teams, OBS… à la place du vôtre.",
+                            "Choose this microphone in Discord, Teams, OBS… instead of yours.",
+                        ),
+                    ))
             }))
-            .child(self.meters.clone())
-            .child(
-                Button::new("preset")
-                    .w_full()
-                    .label(if has_changes { format!("{preset} •") } else { preset })
-                    .dropdown_caret(true)
-                    .dropdown_menu(move |menu, _, cx| preset_menu(&this, menu, cx).max_h(px(150.))),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(8.))
-                    .child(mute_tile(model).flex_1().on_click(cx.listener(|this, _, _, cx| {
-                        this.model.update(cx, |model, cx| model.set_muted(!model.is_muted, cx));
-                    })))
-                    .child(
-                        Button::new("open")
-                            .h(px(54.))
-                            .label(tr("Réglages", "Settings"))
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::WantsWindow))),
-                    ),
-            )
     }
 }

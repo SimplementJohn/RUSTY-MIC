@@ -17,11 +17,12 @@
 ![La fenêtre, avec des appareils inventés](docs/images/window.png)
 
 > [!WARNING]
-> **Le projet est jeune.** C'est la version 0.2. Le son arrive environ 135 ms en retard, plus que nous ne le voulons : voir [Limites](#limites). [Dites ce qui ne va pas](https://github.com/SimplementJohn/RUSTY-MIC/issues).
+> **Le projet est jeune.** C'est la version 0.3. Le son arrive environ 135 ms en retard, plus que nous ne le voulons : voir [Limites](#limites). [Dites ce qui ne va pas](https://github.com/SimplementJohn/RUSTY-MIC/issues).
 
 - **Des filtres comme dans OBS** : réduction de bruit (RNNoise), égaliseur à 3 bandes, compresseur, expandeur, limiteur. Dans l'ordre voulu, chacun activé ou non.
 - **Des presets** : huit au départ, et les vôtres. Enregistrer, renommer, dupliquer, importer, exporter : chacun est un petit fichier JSON.
-- **Près de l'horloge** : fermer la fenêtre laisse les filtres en marche. Un clic sur l'icône montre les niveaux, le preset et le bouton pour couper le micro.
+- **Vous voyez votre voix** : une courbe des dernières secondes, verte, jaune ou rouge, avec les décibels. Un « i » à côté de chaque réglage dit ce qu'il fait.
+- **Toujours sous la main** : fermez la fenêtre, une petite reste dans le coin avec la courbe, le preset et le bouton pour couper le micro. Les filtres continuent. Elle se masque, ou se désactive dans le menu de l'icône près de l'horloge.
 - **À chaque micro** ses propres filtres.
 - **Privé** : le son ne quitte jamais votre ordinateur. Ni compte, ni télémétrie.
 

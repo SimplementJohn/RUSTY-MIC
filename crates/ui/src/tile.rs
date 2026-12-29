@@ -26,6 +26,7 @@ impl Tile {
         };
         Button::new(self.id)
             .h(px(54.))
+            .min_w_0()
             .px(px(10.))
             .bg(tint(0.12))
             .border_color(tint(0.55))

@@ -39,11 +39,12 @@ enum Action {
     Update,
     CheckForUpdates,
     AutomaticUpdates,
+    Floating,
     Quit,
     Nothing,
 }
 
-const WINDOW: Size<Pixels> = size(px(980.), px(620.));
+const WINDOW: Size<Pixels> = size(px(1060.), px(790.));
 /// Between the panel and the edges of the screen.
 const GAP: f32 = 12.;
 /// A click on the icon takes the focus from the panel, which closes it, before the click arrives here.
@@ -57,6 +58,8 @@ struct Desk {
     panel: Option<AnyWindowHandle>,
     panel_closed: Option<Instant>,
     panel_events: Option<Subscription>,
+    /// The end of the program closes the windows too.
+    is_leaving: bool,
     _events: Vec<Subscription>,
 }
 
@@ -96,8 +99,8 @@ pub fn run(arguments: &Arguments, folder: PathBuf, orders: Mailbox<Order>) {
         let is_quiet = is_quiet && tray.is_some();
         let desk = cx.new(|cx| Desk::new(model.clone(), tray, cx));
         desk.update(cx, |desk, cx| match demo {
-            Some(Demo::Panel) => desk.toggle_panel(cx),
-            _ if is_quiet => {}
+            Some(Demo::Panel) => desk.open_panel(true, cx),
+            _ if is_quiet => desk.stay_in_the_corner(cx),
             _ => desk.open_window(cx),
         });
         cx.on_app_quit(move |cx| {
@@ -121,11 +124,22 @@ impl Desk {
         let events = vec![
             cx.observe(&model, |this, _, cx| this.tell_tray(cx)),
             cx.observe(&updates, |this, _, cx| this.tell_tray(cx)),
+            cx.on_window_closed({
+                let this = cx.weak_entity();
+                move |cx, closed| {
+                    _ = this.update(cx, |this, cx| {
+                        if this.main.is_some_and(|main| main.window_id() == closed) {
+                            this.main = None;
+                            this.stay_in_the_corner(cx);
+                        }
+                    });
+                }
+            }),
             cx.subscribe(&updates, |this, _, event, cx| match event {
                 UpdateEvent::Restart(program) => {
                     let has_window = this.main.is_some_and(|main| main.update(cx, |_, _, _| ()).is_ok());
                     crate::go_on_with(program.clone(), !has_window);
-                    cx.quit();
+                    this.quit(cx);
                 }
                 UpdateEvent::Says(_) => {}
             }),
@@ -144,6 +158,7 @@ impl Desk {
             panel: None,
             panel_closed: None,
             panel_events: None,
+            is_leaving: false,
             _events: events,
         };
         desk.tell_tray(cx);
@@ -153,7 +168,7 @@ impl Desk {
     fn take(&mut self, order: Order, cx: &mut Context<Self>) {
         match order {
             Order::OpenWindow => self.open_window(cx),
-            Order::Quit => cx.quit(),
+            Order::Quit => self.quit(cx),
             Order::TogglePanel => self.toggle_panel(cx),
             Order::Pick(place) => match self.actions.get(place).cloned().unwrap_or(Action::Nothing) {
                 Action::Open => self.open_window(cx),
@@ -179,7 +194,16 @@ impl Desk {
                     let is_on = model.updates.read(cx).is_automatic;
                     model.set_automatic_updates(!is_on, cx);
                 }),
-                Action::Quit => cx.quit(),
+                Action::Floating => {
+                    let is_on = !self.model.read(cx).is_floating();
+                    self.model.update(cx, |model, cx| model.set_floating(is_on, cx));
+                    if is_on {
+                        self.stay_in_the_corner(cx);
+                    } else {
+                        self.close_panel(cx);
+                    }
+                }
+                Action::Quit => self.quit(cx),
                 Action::Nothing => {}
             },
         }
@@ -215,6 +239,13 @@ impl Desk {
         lines.push((
             entry(tr("Démarrer avec Windows", "Start with Windows").into(), starts),
             Action::Startup,
+        ));
+        lines.push((
+            entry(
+                tr("Mini-fenêtre toujours visible", "Small window always visible").into(),
+                model.is_floating(),
+            ),
+            Action::Floating,
         ));
         let updates = model.updates.read(cx);
         lines.push((
@@ -268,7 +299,7 @@ impl Desk {
                 title: Some(format!("{NAME} {}", crate::version()).into()),
                 ..Default::default()
             }),
-            window_min_size: Some(size(px(860.), px(500.))),
+            window_min_size: Some(size(px(900.), px(600.))),
             app_id: Some("rusty-mic".into()),
             ..Default::default()
         };
@@ -296,6 +327,19 @@ impl Desk {
         .detach();
     }
 
+    fn quit(&mut self, cx: &mut Context<Self>) {
+        self.is_leaving = true;
+        cx.quit();
+    }
+
+    /// The small window takes the place of the large one, unless the user does not want it.
+    fn stay_in_the_corner(&mut self, cx: &mut Context<Self>) {
+        let has_panel = self.panel.is_some();
+        if self.tray.is_some() && !self.is_leaving && !has_panel && self.model.read(cx).is_floating() {
+            self.open_panel(false, cx);
+        }
+    }
+
     fn close_panel(&mut self, cx: &mut Context<Self>) {
         if let Some(panel) = self.panel.take() {
             self.panel_closed = Some(Instant::now());
@@ -312,6 +356,11 @@ impl Desk {
         if self.panel_closed.is_some_and(|closed| closed.elapsed() < SAME_CLICK) {
             return;
         }
+        self.open_panel(true, cx);
+    }
+
+    /// `is_asked`: by a click. It else must not take the keyboard from the program the user works in.
+    fn open_panel(&mut self, is_asked: bool, cx: &mut Context<Self>) {
         let [_, _, right, bottom] = window::work_area().unwrap_or([0., 0., 1280., 720.]);
         let place = point(
             px(right - GAP) - Panel::SIZE.width,
@@ -321,6 +370,7 @@ impl Desk {
             window_bounds: Some(WindowBounds::Windowed(Bounds::new(place, Panel::SIZE))),
             titlebar: None,
             kind: WindowKind::PopUp,
+            focus: is_asked,
             is_movable: false,
             is_resizable: false,
             is_minimizable: false,
@@ -339,13 +389,17 @@ impl Desk {
                 this.panel = Some(panel);
                 let events = cx.subscribe(&view, |this, _, event, cx| match event {
                     PanelEvent::WantsWindow => this.open_window(cx),
-                    PanelEvent::Left => this.close_panel(cx),
+                    PanelEvent::Left if this.model.read(cx).is_floating() => {}
+                    PanelEvent::Left | PanelEvent::Hides => this.close_panel(cx),
                 });
                 this.panel_events = Some(events);
             });
             let hwnd = panel.update(cx, |_, window, _| window::hwnd(window));
             if let Ok(hwnd) = hwnd {
-                window::bring_to_front(hwnd);
+                window::set_round_corners(hwnd);
+                if is_asked {
+                    window::bring_to_front(hwnd);
+                }
             }
         })
         .detach();

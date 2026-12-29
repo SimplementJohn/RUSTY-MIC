@@ -1,6 +1,6 @@
 //! The settings of one filter: a slider and a number for each.
 
-use dsp::{Detection, Filter, Param, Unit};
+use dsp::{Detection, Filter, Kind, Param, Unit};
 use gpui_kit::{
     component::{
         button::{Button, ButtonVariants as _},
@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 use win::i18n::tr;
 
-use crate::{Model, ModelEvent, theme};
+use crate::{Model, ModelEvent, icons, info, theme};
 
 struct Control {
     param: Param,
@@ -31,7 +31,7 @@ pub struct Controls {
 }
 
 /// As the user reads and types it. The unit stands beside it.
-fn written(value: f32, unit: Unit) -> String {
+pub(crate) fn written(value: f32, unit: Unit) -> String {
     let text = match unit {
         Unit::Milliseconds => format!("{value:.0}"),
         Unit::Decibels | Unit::Ratio => format!("{value:.1}"),
@@ -191,19 +191,83 @@ impl Controls {
                 }
                 menu
             });
-        Some(row(tr("Détection", "Detection")).child(list))
+        Some(row(tr("Détection", "Detection"), help(Kind::Expander, "Detection")).child(list))
     }
 }
 
-fn row(name: &'static str) -> Div {
+fn row(name: &'static str, help: &'static str) -> Div {
     div().flex().items_center().gap(px(14.)).min_h(px(34.)).child(
         div()
-            .w(px(104.))
+            .flex()
             .flex_none()
-            .text_right()
+            .items_center()
+            .justify_end()
+            .gap(px(6.))
+            .w(px(124.))
             .text_color(theme::faint())
-            .child(name),
+            .child(name)
+            .child(info(name, help)),
     )
+}
+
+/// What a number does, for somebody who never saw a compressor. `name`: the English one.
+fn help(kind: Kind, name: &str) -> &'static str {
+    match (kind, name) {
+        (_, "High") => tr(
+            "La clarté et les « s ». Plus haut : voix plus nette. Trop haut : elle siffle.",
+            "Clarity and the \"s\". Higher: a clearer voice. Too high: it hisses.",
+        ),
+        (_, "Mid") => tr(
+            "Le cœur de la voix. Plus bas : moins « téléphone ». Plus haut : on vous comprend mieux.",
+            "The heart of the voice. Lower: less like a telephone. Higher: easier to understand.",
+        ),
+        (_, "Low") => tr(
+            "La chaleur de la voix, mais aussi les grondements. Baissez si la voix est sourde.",
+            "The warmth of the voice, but rumble too. Turn it down when the voice is muffled.",
+        ),
+        (Kind::Compressor, "Ratio") => tr(
+            "Avec 4:1, un son qui dépasse le seuil de 4 dB ne le dépasse plus que de 1 dB.",
+            "With 4:1, a sound that is 4 dB above the threshold ends up only 1 dB above it.",
+        ),
+        (_, "Ratio") => tr(
+            "2:1 baisse en douceur ce qui est sous le seuil. 10:1 le coupe net.",
+            "2:1 gently lowers what is below the threshold. 10:1 cuts it off.",
+        ),
+        (Kind::Compressor, "Threshold") => tr(
+            "Au-dessus de ce niveau, le son est adouci. Plus bas : la voix devient plus régulière.",
+            "Above this level, the sound is tamed. Lower: the voice gets more even.",
+        ),
+        (Kind::Limiter, "Threshold") => tr(
+            "Le niveau que rien ne dépasse, même un cri.",
+            "The level that nothing passes, not even a shout.",
+        ),
+        (_, "Threshold") => tr(
+            "Sous ce niveau, le son est baissé. Votre voix douce est coupée ? Descendez vers -50 dB. La pièce \
+             s'entend ? Remontez.",
+            "Below this level, the sound is lowered. Your soft voice is cut? Go down to -50 dB. You hear the room? \
+             Go up.",
+        ),
+        (_, "Attack") => tr(
+            "Le temps pour réagir. Court : rien n'échappe. Long : plus naturel.",
+            "The time to react. Short: nothing escapes. Long: more natural.",
+        ),
+        (Kind::Expander, "Release") => tr(
+            "Le temps avant de baisser quand vous vous taisez. Les fins de mots sont mangées ? Montez vers 250 ms.",
+            "The time before it lowers when you stop. The ends of words are cut? Go up to 250 ms.",
+        ),
+        (_, "Release") => tr(
+            "Le temps pour revenir à la normale. Trop court : le son « pompe ».",
+            "The time to go back to normal. Too short: the sound pumps.",
+        ),
+        (_, "Output gain") => tr(
+            "Le volume après ce filtre. Montez-le si l'on vous entend trop bas.",
+            "The volume after this filter. Turn it up when people hear you too low.",
+        ),
+        _ => tr(
+            "RMS suit le niveau moyen, comme l'oreille. Crête réagit au moindre pic.",
+            "RMS follows the average level, as an ear does. Peak reacts to every spike.",
+        ),
+    }
 }
 
 fn explanation(filter: Filter) -> &'static str {
@@ -253,9 +317,20 @@ impl Render for Controls {
                     .justify_between()
                     .child(
                         div()
-                            .text_size(px(17.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(tr(french, english)),
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .text_color(theme::accent())
+                                    .child(icons::filter(filter.kind()).size(px(20.))),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(17.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(tr(french, english)),
+                            ),
                     )
                     .when(!self.controls.is_empty(), |this| {
                         this.child(
@@ -276,7 +351,7 @@ impl Render for Controls {
             .child(div().pb(px(8.)).text_color(theme::faint()).child(explanation(filter)))
             .children(self.controls.iter().map(|control| {
                 let name = tr(control.param.name.0, control.param.name.1);
-                row(name)
+                row(name, help(filter.kind(), control.param.name.1))
                     .child(
                         div()
                             .flex_1()

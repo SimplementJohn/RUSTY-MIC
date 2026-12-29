@@ -34,6 +34,8 @@ pub struct Settings {
     pub headphones: Option<String>,
     /// New versions are looked for only when the user asks.
     pub no_automatic_updates: bool,
+    /// The small window does not stay in its corner.
+    pub no_floating_panel: bool,
     /// By the id of the microphone.
     pub choices: BTreeMap<String, Choice>,
 }

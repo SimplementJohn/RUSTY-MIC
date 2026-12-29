@@ -16,11 +16,10 @@ use win::i18n::tr;
 use crate::{
     Condition, Model, ModelEvent, UpdateEvent, UpdateState, Updates,
     controls::Controls,
+    curve::Curve,
     dialogs,
     filters::{FilterList, Selected},
-    icons,
-    meter::Meters,
-    preset_name, theme,
+    icons, preset_name, theme,
     tile::Tile,
 };
 
@@ -31,7 +30,7 @@ pub struct MainView {
     model: Entity<Model>,
     filters: Entity<FilterList>,
     controls: Entity<Controls>,
-    meters: Entity<Meters>,
+    curve: Entity<Curve>,
     _events: [Subscription; 5],
 }
 
@@ -91,7 +90,7 @@ impl MainView {
     pub fn new(model: Entity<Model>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filters = cx.new(|cx| FilterList::new(model.clone(), cx));
         let controls = cx.new(|cx| Controls::new(model.clone(), window, cx));
-        let meters = cx.new(|cx| Meters::new(model.clone(), false, cx));
+        let curve = cx.new(|cx| Curve::new(model.clone(), false, cx));
         let events = [
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.subscribe_in(&model, window, |this, _, event, window, cx| match event {
@@ -129,7 +128,7 @@ impl MainView {
             model,
             filters,
             controls,
-            meters,
+            curve,
             _events: events,
         }
     }
@@ -324,6 +323,7 @@ impl MainView {
             let is_current = name == current;
             let shown = preset_name(&name);
             Button::new(("preset", index))
+                .icon(icons::preset(&name))
                 .label(if is_current && has_changes {
                     format!("{shown} •")
                 } else {
@@ -716,6 +716,7 @@ impl Render for MainView {
             )
             .children(self.update_strip(cx))
             .children(self.notice(cx))
+            .child(card().flex_none().p(px(12.)).child(self.curve.clone()))
             .child(self.preset_bar(cx))
             .child(
                 div()
@@ -723,7 +724,7 @@ impl Render for MainView {
                     .flex_1()
                     .min_h_0()
                     .gap(px(12.))
-                    .child(card().w(px(230.)).flex_none().p(px(10.)).child(self.filters.clone()))
+                    .child(card().w(px(258.)).flex_none().p(px(10.)).child(self.filters.clone()))
                     .child(
                         card()
                             .id("settings")
@@ -732,8 +733,7 @@ impl Render for MainView {
                             .p(px(18.))
                             .overflow_y_scroll()
                             .child(self.controls.clone()),
-                    )
-                    .child(card().flex_none().p(px(12.)).child(self.meters.clone())),
+                    ),
             )
             .child(self.foot(cx))
     }

@@ -1,6 +1,6 @@
 //! The list of the filters, in the order the sound passes them.
 
-use dsp::{Kind, Slot};
+use dsp::{Filter, Kind, Slot, Unit};
 use gpui_kit::{
     component::{
         Icon, IconName, Sizable as _,
@@ -13,7 +13,7 @@ use gpui_kit::{
 };
 use win::i18n::tr;
 
-use crate::{Model, ModelEvent, icons, theme};
+use crate::{Model, ModelEvent, controls::written, icons, theme};
 
 pub struct FilterList {
     model: Entity<Model>,
@@ -99,13 +99,38 @@ impl FilterList {
             .flex()
             .items_center()
             .gap(px(8.))
-            .h(px(36.))
-            .px(px(6.))
+            .flex_none()
+            .h(px(46.))
+            .px(px(8.))
             .rounded(px(5.))
             .cursor_pointer()
             .when(is_selected, |this| this.bg(theme::selected()))
             .when(!is_selected, |this| this.hover(|style| style.bg(theme::control())))
             .when(!slot.on, |this| this.text_color(theme::faint()))
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(if slot.on { theme::accent() } else { theme::faint() })
+                    .child(icons::filter(slot.filter.kind())),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().line_height(px(18.)).truncate().child(tr(french, english)))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .line_height(px(14.))
+                            .text_color(theme::faint())
+                            .truncate()
+                            .child(if slot.on {
+                                summary(slot.filter)
+                            } else {
+                                tr("Désactivé", "Off").to_owned()
+                            }),
+                    ),
+            )
             .child(
                 Switch::new(("on", index))
                     .small()
@@ -121,8 +146,20 @@ impl FilterList {
                         this.toggle(index, cx);
                     })),
             )
-            .child(tr(french, english))
             .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
+    }
+}
+
+/// The numbers that matter most.
+fn summary(filter: Filter) -> String {
+    let db = |value| written(value, Unit::Decibels);
+    match filter {
+        Filter::Noise => "RNNoise".to_owned(),
+        Filter::Equalizer { low, mid, high } => format!("{} / {} / {} dB", db(low), db(mid), db(high)),
+        Filter::Compressor { ratio, threshold, .. } | Filter::Expander { ratio, threshold, .. } => {
+            format!("{} dB · {}:1", db(threshold), written(ratio, Unit::Ratio))
+        }
+        Filter::Limiter { threshold, .. } => format!("{} dB", db(threshold)),
     }
 }
 
@@ -140,6 +177,7 @@ impl Render for FilterList {
                     let this = this.clone();
                     let (french, english) = kind.name();
                     let item = PopupMenuItem::new(tr(french, english))
+                        .icon(icons::filter(kind))
                         .on_click(move |_, _, cx| _ = this.update(cx, |this, cx| this.add(kind, cx)));
                     menu = menu.item(item);
                 }

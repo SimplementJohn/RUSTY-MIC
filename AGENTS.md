@@ -47,7 +47,7 @@ If the repository is on a network drive, set `CARGO_TARGET_DIR` to a local folde
 | Change | Place |
 |---|---|
 | Command line, windows, icon near the clock and its menu | `crates/app` |
-| Main window | `crates/ui/src/view.rs`; the list in `filters.rs`, the settings of a filter in `controls.rs`, the levels in `meter.rs` |
+| Main window | `crates/ui/src/view.rs`; the list in `filters.rs`, the settings of a filter in `controls.rs`, the sound as a curve in `curve.rs`, the tiles at the bottom in `tile.rs`, the explanations in `info.rs`, the pictograms in `icons.rs` |
 | Small window | `crates/ui/src/panel.rs` |
 | What both windows show, the choice of the user | `crates/ui/src/model.rs`, kept by `settings.rs` |
 | A filter: its sound | `crates/dsp/src/dynamics.rs`, `equalizer.rs`, `noise.rs` |
