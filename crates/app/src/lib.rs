@@ -63,7 +63,9 @@ pub fn start(line: Vec<String>) -> ExitCode {
 fn name_cable(id: &str, name: &str) -> ExitCode {
     let is_cable = matches!(audio::cable(), Ok(Some(cable)) if cable.output.id == id);
     let is_name = !name.trim().is_empty() && name.chars().count() <= 100 && !name.chars().any(char::is_control);
-    if is_cable && is_name && naming::rename(id, name).is_ok() {
+    // Read again: Windows also accepts what it then cannot show.
+    let has_name = || matches!(audio::cable(), Ok(Some(cable)) if cable.output.name.starts_with(name));
+    if is_cable && is_name && naming::rename(id, name).is_ok() && has_name() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

@@ -13,14 +13,15 @@ RUSTY-MIC: filters a microphone and gives the result to a virtual one, in Rust w
 |---|---|
 | Run with made-up devices | `cargo run -p app -- --demo`, or `--demo=panel` for the small window |
 | Run | `cargo run -p app`, with `--tray` for the icon only |
-| Build the program into `build/rusty-mic.exe` | `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` |
+| Build the program into `build/rusty-mic-<version>.exe` | `powershell -ExecutionPolicy Bypass -File scripts/build.ps1` |
 | Format | `cargo fmt` |
 | Lint, as in CI | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Test one crate | `cargo test -p <crate> <filter>` |
 | Test everything | `cargo t` |
 | Dependencies | `cargo deny --locked check licenses sources advisories` |
 | Devices, levels and gaps, without a window | `cargo run -p audio --example probe -- <part of the microphone's name> <seconds>` |
-| How late the sound is, with a cable | `cargo run --release -p audio --example latency -- <microphone> <cable> <seconds>` |
+| How late the sound is, with a cable | `cargo run --release -p audio --example latency -- <microphone> <seconds>` |
+| How late VB-CABLE is by itself (plays a soft noise into it) | `cargo run --release -p audio --example cable` |
 | Icons | `python scripts/make-icons.py` |
 | Picture of a window | `powershell -ExecutionPolicy Bypass -File scripts/window-shot.ps1 -Exe <rusty-mic.exe> -Out <shot.png> -Arguments "--demo" -WaitSeconds 3` |
 

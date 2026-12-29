@@ -1,4 +1,4 @@
-//! How late the sound is behind the microphone: `latency <microphone> [cable] [seconds]`, with parts of the names. Compares
+//! How late the sound is behind the microphone: `latency <microphone> [seconds]`, with a part of its name. Compares
 //! what the microphone hears with what comes out of the cable, both kept in memory only. No filter runs: RNNoise adds
 //! 20 ms to the result. There must be some sound in the room.
 
@@ -39,26 +39,18 @@ fn record(id: &str, seconds: usize) -> Result<(u64, Vec<f32>)> {
 
 fn main() -> Result<()> {
     let mut words = std::env::args().skip(1);
-    let microphone = words.next().unwrap_or_default();
-    let cable = words.next().unwrap_or_else(|| "VB-Audio Virtual Cable".into());
+    let part = words.next().unwrap_or_default();
     let seconds = words.next().and_then(|word| word.parse().ok()).unwrap_or(8);
-    let find = |direction, part: &str| -> Result<String> {
-        let _com = windows_core::init_mta();
-        let devices = DeviceEnumerator::new()?.get_device_collection(direction)?;
-        for device in &devices {
-            let device = device?;
-            if device.get_friendlyname()?.contains(part) {
-                return Ok(device.get_id()?);
-            }
-        }
-        Err(format!("no {part}").into())
-    };
-    let source = find(Direction::Capture, &microphone)?;
-    let output = find(Direction::Capture, &cable)?;
+    // Without the cable, which can have the name of the microphone too.
+    let microphones = audio::microphones()?;
+    let source = microphones.into_iter().find(|device| device.name.contains(&part));
+    let source = source.ok_or("no such microphone")?.id;
+    let cable = audio::cable()?.ok_or("no cable")?;
+    let output = cable.output.id;
     let engine = Engine::start()?;
     engine.set_route(Route {
         microphone: Some(source.clone()),
-        cable: Some(find(Direction::Render, &cable)?),
+        cable: Some(cable.input.id),
         headphones: None,
     });
     thread::sleep(Duration::from_secs(2));

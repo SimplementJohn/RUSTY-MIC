@@ -6,6 +6,7 @@ use gpui_kit::{
         Icon, IconName, Sizable as _,
         button::{Button, ButtonVariants as _},
         menu::{DropdownMenu as _, PopupMenuItem},
+        switch::Switch,
     },
     prelude::*,
     *,
@@ -106,16 +107,16 @@ impl FilterList {
             .when(!is_selected, |this| this.hover(|style| style.bg(theme::control())))
             .when(!slot.on, |this| this.text_color(theme::faint()))
             .child(
-                Button::new(("eye", index))
-                    .ghost()
+                Switch::new(("on", index))
                     .small()
-                    .icon(if slot.on { IconName::Eye } else { IconName::EyeOff })
+                    .checked(slot.on)
+                    .accessibility_label(tr(french, english))
                     .tooltip(if slot.on {
                         tr("Désactiver", "Turn off")
                     } else {
                         tr("Activer", "Turn on")
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _: &bool, _, cx| {
                         cx.stop_propagation();
                         this.toggle(index, cx);
                     })),
@@ -131,8 +132,8 @@ impl Render for FilterList {
         let selected = self.selected(cx);
         let this = cx.weak_entity();
         let add = Button::new("add")
-            .ghost()
             .icon(IconName::Plus)
+            .label(tr("Ajouter", "Add"))
             .tooltip(tr("Ajouter un filtre", "Add a filter"))
             .dropdown_menu(move |mut menu, _, _| {
                 for kind in Kind::ALL {
@@ -171,6 +172,7 @@ impl Render for FilterList {
                     .gap(px(2.))
                     .pt(px(8.))
                     .child(add)
+                    .child(div().flex_1())
                     .child(
                         tool("remove", icons::trash(), tr("Supprimer le filtre", "Remove the filter"))
                             .on_click(cx.listener(|this, _, _, cx| this.remove(cx))),

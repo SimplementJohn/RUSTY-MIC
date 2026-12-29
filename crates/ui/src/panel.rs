@@ -33,7 +33,7 @@ pub enum PanelEvent {
 impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
-    pub const SIZE: Size<Pixels> = size(px(330.), px(222.));
+    pub const SIZE: Size<Pixels> = size(px(330.), px(262.));
 
     pub fn new(model: Entity<Model>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut was_active = false;
@@ -59,6 +59,7 @@ impl Render for Panel {
         let name = model.microphone().map(|device| device.name.clone()).unwrap_or_default();
         let (is_muted, preset) = (model.is_muted, preset_name(model.preset()));
         let has_changes = model.has_changes();
+        let output = model.output_name();
         let this = self.model.clone();
         div()
             .size_full()
@@ -84,6 +85,22 @@ impl Render for Panel {
                     )
                     .child(div().truncate().text_color(theme::faint()).child(name)),
             )
+            .children(output.map(|(name, _)| {
+                div()
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(theme::faint())
+                            .child(tr("À sélectionner dans vos applications", "To select in your programs")),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(theme::accent())
+                            .child(name),
+                    )
+            }))
             .child(self.meters.clone())
             .child(
                 Button::new("preset")

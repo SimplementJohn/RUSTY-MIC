@@ -13,7 +13,7 @@ Other programs see a microphone only when a driver brings it, and Windows loads 
 
 - RUSTY-MIC plays into the input of VB-CABLE. Its output is the virtual microphone.
 - The user installs it from the page of VB-Audio, which the program opens. VB-Audio allows shipping it with other programs, but a link needs no agreement to keep up to date.
-- The program can name the output "Rusty" and the name of the microphone, as the sound settings of Windows can. Windows keeps "(VB-Audio Virtual Cable)" behind it, so that the user still sees whose it is. The terms of VB-Audio say nothing about renaming.
+- The program can name the output "Rusty - " and the name of the microphone, as the sound settings of Windows can. Windows keeps "(VB-Audio Virtual Cable)" behind it, so that the user still sees whose it is. The terms of VB-Audio say nothing about renaming.
 
 ## Consequences
 

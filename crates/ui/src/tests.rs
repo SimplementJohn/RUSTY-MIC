@@ -46,6 +46,26 @@ fn changes_are_never_lost_without_a_question(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_window_says_which_microphone_to_select(cx: &mut TestAppContext) {
+    let (model, _) = demo(cx);
+    model.update(cx, |model, _| {
+        let name = ("Rusty - Studio One".to_owned(), "(VB-Audio Virtual Cable)".to_owned());
+        assert_eq!((model.output_name(), model.wanted_name()), (Some(name), None));
+        let output = |model: &mut Model, name: &str| {
+            if let Some(cable) = &mut model.cable {
+                cable.output.name = name.to_owned();
+            }
+        };
+        output(model, "CABLE Output (VB-Audio Virtual Cable)");
+        assert_eq!(model.wanted_name().as_deref(), Some("Rusty - Studio One"));
+        // A device without a name gets one again.
+        output(model, "");
+        assert_eq!(model.output_name(), None);
+        assert_eq!(model.wanted_name().as_deref(), Some("Rusty - Studio One"));
+    });
+}
+
+#[gpui_kit::test]
 fn a_new_filter_stays_before_the_limiter(cx: &mut TestAppContext) {
     let (model, _) = demo(cx);
     let list = cx.new(|cx| FilterList::new(model.clone(), cx));

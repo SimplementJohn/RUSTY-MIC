@@ -235,8 +235,8 @@ impl Render for Controls {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(filter) = self.filter(cx) else {
             return div().text_color(theme::faint()).child(tr(
-                "Aucun filtre. Le micro passe tel quel. Ajoutez un filtre avec +.",
-                "No filter. The microphone passes as it is. Add a filter with +.",
+                "Aucun filtre. Le micro passe tel quel. Choisissez un preset, ou cliquez « Ajouter ».",
+                "No filter. The microphone passes as it is. Choose a preset, or click Add.",
             ));
         };
         let (french, english) = filter.kind().name();

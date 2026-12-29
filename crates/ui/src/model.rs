@@ -153,7 +153,7 @@ impl Model {
             input: device("d", "CABLE Input (VB-Audio Virtual Cable)", "VB-Audio Virtual Cable"),
             output: device(
                 "e",
-                "Rusty Studio One (VB-Audio Virtual Cable)",
+                "Rusty - Studio One (VB-Audio Virtual Cable)",
                 "VB-Audio Virtual Cable",
             ),
         });
@@ -463,9 +463,24 @@ impl Model {
 
     // The name of the cable.
 
-    /// "Rusty Studio One", unless the cable has this name already.
+    /// What to select in other programs, as Windows shows it: the name, and the maker in brackets.
+    pub fn output_name(&self) -> Option<(String, String)> {
+        let shown = &self.cable.as_ref()?.output.name;
+        let (name, maker) = shown.rsplit_once(" (").unwrap_or((shown, ""));
+        if name.is_empty() {
+            return None;
+        }
+        let maker = if maker.is_empty() {
+            String::new()
+        } else {
+            format!("({maker}")
+        };
+        Some((name.to_owned(), maker))
+    }
+
+    /// "Rusty - Studio One", unless the cable has this name already.
     pub fn wanted_name(&self) -> Option<String> {
-        let wanted = format!("Rusty {}", self.microphone()?.hardware);
+        let wanted = format!("Rusty - {}", self.microphone()?.hardware);
         let has_it = self.cable.as_ref()?.output.name.starts_with(&format!("{wanted} ("));
         (!has_it).then_some(wanted)
     }

@@ -7,8 +7,9 @@ No dates. The boxes are ticked once the code is there and was tried in the progr
 - [x] Filters: noise suppression, equalizer, compressor, expander, limiter
 - [x] Presets of the program and of the user
 - [x] Icon near the clock, small window
-- [ ] The sound arrives in the virtual microphone, less than 40 ms late
-- [ ] The virtual microphone has the name of the real one
+- [x] The sound arrives in the virtual microphone
+- [ ] Less than 40 ms late: 135 ms today, 58 of them in VB-CABLE
+- [x] The virtual microphone has the name of the real one
 - [ ] Two hours without a gap, a microphone unplugged and plugged in again, sleep
 - [ ] Same settings, same sound as in OBS
 - [ ] Installs itself for the current user, and uninstalls: the cable gets its name back

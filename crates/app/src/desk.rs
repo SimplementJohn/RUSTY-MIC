@@ -206,7 +206,7 @@ impl Desk {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, WINDOW, cx)),
             titlebar: Some(TitlebarOptions {
-                title: Some(NAME.into()),
+                title: Some(format!("{NAME} {}", crate::version()).into()),
                 ..Default::default()
             }),
             window_min_size: Some(size(px(860.), px(500.))),

@@ -247,37 +247,98 @@ impl MainView {
                 }
                 menu
             });
-        let output = model.cable.as_ref().map(|cable| cable.output.name.clone());
+        let output = model.output_name();
         div()
             .flex()
+            .flex_1()
             .items_center()
-            .gap(px(12.))
+            .gap(px(14.))
             .min_w_0()
-            .child(microphone)
-            .children(output.map(|name| {
+            .child(labelled(tr("Votre micro", "Your microphone"), microphone))
+            .children(output.map(|(name, maker)| {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(12.))
+                    .gap(px(14.))
                     .min_w_0()
-                    .text_color(theme::faint())
-                    .child("→")
-                    .child(div().truncate().child(name))
+                    .child(div().text_size(px(18.)).text_color(theme::accent()).child("→"))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .px(px(14.))
+                            .py(px(8.))
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(theme::accent())
+                            .bg(theme::selected())
+                            .child(div().text_size(px(12.)).truncate().child(tr(
+                                "Micro à sélectionner dans Discord, Teams, OBS…",
+                                "Microphone to select in Discord, Teams, OBS…",
+                            )))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_baseline()
+                                    .gap(px(8.))
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(px(18.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .truncate()
+                                            .child(name),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(12.))
+                                            .text_color(theme::faint())
+                                            .truncate()
+                                            .child(maker),
+                                    ),
+                            ),
+                    )
             }))
     }
 
     fn preset_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
         let (has_changes, is_built_in) = (model.has_changes(), model.is_built_in());
-        let name = preset_name(model.preset());
-        let this = self.model.clone();
-        let presets = Button::new("preset")
-            .label(if has_changes { format!("{name} •") } else { name })
-            .dropdown_caret(true)
-            .when(has_changes, |button| {
-                button.tooltip(tr("Changements non enregistrés", "Changes that are not saved"))
-            })
-            .dropdown_menu(move |menu, _, cx| preset_menu(&this, menu, cx));
+        let current = model.preset().to_owned();
+        let mine = model.presets.iter().map(|preset| preset.name.clone());
+        let names: Vec<String> = crate::built_in_names().into_iter().chain(mine).collect();
+        let presets = names.into_iter().enumerate().map(|(index, name)| {
+            let is_current = name == current;
+            let shown = preset_name(&name);
+            Button::new(("preset", index))
+                .label(if is_current && has_changes {
+                    format!("{shown} •")
+                } else {
+                    shown
+                })
+                .selected(is_current)
+                .when(is_current, |button| {
+                    button.bg(theme::selected()).border_color(theme::accent())
+                })
+                .tooltip(if is_current && has_changes {
+                    tr("Changements non enregistrés", "Changes that are not saved")
+                } else {
+                    about(&name)
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.model
+                        .update(cx, |model, cx| model.ask_for_preset(name.clone(), cx));
+                }))
+        });
+        let presets = div()
+            .id("presets")
+            .flex()
+            .flex_1()
+            .flex_wrap()
+            .gap(px(6.))
+            .min_w_0()
+            .max_h(px(76.))
+            .overflow_y_scroll()
+            .children(presets.collect::<Vec<_>>());
         let view = cx.entity();
         let more = Button::new("more")
             .ghost()
@@ -305,20 +366,22 @@ impl MainView {
                         view.export(cx)
                     }))
             });
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(6.))
-            .child(presets)
-            .child(
-                Button::new("save")
-                    .primary()
-                    .label(tr("Enregistrer", "Save"))
-                    .disabled(!has_changes)
-                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
-            )
-            .child(more)
+        div().flex().items_start().gap(px(12.)).child(presets).child(
+            div()
+                .flex()
+                .flex_none()
+                .gap(px(6.))
+                // Only when there is something to save.
+                .when(has_changes, |this| {
+                    this.child(
+                        Button::new("save")
+                            .primary()
+                            .label(tr("Enregistrer", "Save"))
+                            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+                    )
+                })
+                .child(more),
+        )
     }
 
     /// What is missing before other programs hear the filtered microphone.
@@ -352,26 +415,46 @@ impl MainView {
         let name = model.wanted_name()?;
         let text = format!(
             "{} « {name} » {}",
-            tr("Nommer le micro virtuel", "Name the virtual microphone"),
             tr(
-                "pour le reconnaître dans vos autres programmes. Windows demandera votre accord.",
-                "to recognise it in your other programs. Windows will ask you first."
+                "Dernière étape : nommer le micro virtuel",
+                "Last step: name the virtual microphone"
+            ),
+            tr(
+                "pour le retrouver dans Discord, Teams ou OBS. Windows demandera votre accord.",
+                "to find it in Discord, Teams or OBS. Windows will ask you first."
             )
         );
         let button = Button::new("rename-cable")
+            .primary()
             .label(tr("Renommer", "Rename"))
             .loading(model.is_renaming)
             .on_click(cx.listener(|this, _, _, cx| this.model.update(cx, |model, cx| model.rename_cable(cx))));
         Some(strip(text, button))
     }
 
-    fn foot(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn state(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.read(cx);
         let (colour, state) = in_words(model);
         let detail = match model.condition() {
             Condition::Waits(reason) => Some(reason),
             _ => None,
         };
+        div()
+            .id("state")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.))
+            .h(px(32.))
+            .child(div().size(px(9.)).rounded_full().bg(colour))
+            .child(state)
+            .when_some(detail, |this, detail| {
+                this.tooltip(move |window, cx| component::tooltip::Tooltip::new(detail.clone()).build(window, cx))
+            })
+    }
+
+    fn foot(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.model.read(cx);
         let headphones = model.headphones().map(|device| device.name.clone());
         let this = self.model.clone();
         let choose = Button::new("headphones")
@@ -441,21 +524,46 @@ impl MainView {
                     })),
             )
             .child(choose)
-            .child(div().flex_1())
-            .child(
-                div()
-                    .id("state")
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(div().size(px(9.)).rounded_full().bg(colour))
-                    .child(state)
-                    .when_some(detail, |this, detail| {
-                        this.tooltip(move |window, cx| {
-                            component::tooltip::Tooltip::new(detail.clone()).build(window, cx)
-                        })
-                    }),
-            )
+    }
+}
+
+/// A word above something.
+fn labelled(name: &'static str, child: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .min_w_0()
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(theme::faint())
+                .truncate()
+                .child(name),
+        )
+        .child(child)
+}
+
+/// What a preset is for.
+fn about(name: &str) -> &'static str {
+    match name {
+        "Comme OBS" => tr("Les réglages habituels d'OBS", "The usual settings of OBS"),
+        "Naturel" => tr("Votre voix, à peine corrigée", "Your voice, hardly changed"),
+        "Appel" => tr(
+            "Voix claire pour Teams ou Discord",
+            "A clear voice for Teams or Discord",
+        ),
+        "Streaming" => tr(
+            "Voix forte et présente, pour le direct",
+            "A loud voice up front, for going live",
+        ),
+        "Podcast" => tr("Voix chaude et régulière", "A warm and even voice"),
+        "Pièce bruyante" => tr(
+            "Coupe le plus de bruit : ventilateur, clavier, voisins",
+            "Cuts the most noise: fan, keyboard, neighbours",
+        ),
+        "Sans traitement" => tr("Le micro tel quel", "The microphone as it is"),
+        _ => tr("Votre preset", "Your preset"),
     }
 }
 
@@ -486,9 +594,10 @@ impl Render for MainView {
                     .justify_between()
                     .gap(px(16.))
                     .child(self.devices(cx))
-                    .child(self.preset_bar(cx)),
+                    .child(self.state(cx)),
             )
             .children(self.notice(cx))
+            .child(self.preset_bar(cx))
             .child(
                 div()
                     .flex()

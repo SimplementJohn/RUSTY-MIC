@@ -4,7 +4,7 @@ Filters your microphone and gives the result to a virtual one, for Discord, Team
 
 ![The window, with made-up devices](docs/images/window.png)
 
-> **Status: early.** There is no release yet. The way through the virtual microphone has not been tried on a real computer: see [ROADMAP.md](ROADMAP.md).
+> **Status: early.** There is no release yet. The sound arrives about 135 ms late, more than we want: see [ROADMAP.md](ROADMAP.md).
 
 - **Filters as in OBS**: noise suppression (RNNoise), 3-band equalizer, compressor, expander, limiter. In any order, each one on or off.
 - **Presets**: seven to start with, and your own. Save, rename, duplicate, import, export: each one is a small JSON file.
@@ -16,7 +16,7 @@ Filters your microphone and gives the result to a virtual one, for Discord, Team
 
 Windows accepts a virtual microphone only from a signed driver. RUSTY-MIC uses [VB-CABLE](https://vb-audio.com/Cable/) (www.vb-cable.com), a donationware by VB-Audio: all participations are welcome, and professional use takes a license. Install it as administrator, then restart Windows.
 
-RUSTY-MIC can then name the virtual microphone after yours, such as "Rusty Studio One". Choose that one in your other programs.
+RUSTY-MIC can then name the virtual microphone after yours, such as "Rusty - Studio One". Choose that one in your other programs.
 
 ## Build from source
 
