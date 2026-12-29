@@ -4,13 +4,12 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : aucune.
+- **Version publiée** : 0.2.0, la première.
 - **À décider** : le son arrive environ 135 ms après le micro (but : 40 ms). VB-CABLE seul en prend 58. Voir plus bas.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Délai : redémarrer Windows, puis remesurer avec la réserve de VB-CABLE à 2048
   2. [ ] Essais longs : deux heures, débranchement, veille, Discord et OBS
-  3. [ ] Installation, désinstallation (le câble retrouve son nom), mises à jour signées
-  4. [ ] Version 0.1.0, dépôt public
+  3. [ ] Essayer en vrai : installation, désinstallation avec le nom rendu au câble, mise à jour depuis une version installée
 
 ## 2026-12-29
 
@@ -21,6 +20,9 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 - Délai mesuré avec VB-CABLE, sans la réduction de bruit (qui ajoute 20 ms) : 133 à 138 ms. VB-CABLE seul : 57 à 60 ms, avec sa réserve d'usine de 7168 échantillons. Des réserves plus courtes chez nous gagnent 10 à 20 ms et créent des trous : pas gardé.
 - Réserve de VB-CABLE passée de 7168 à 2048 (`HKLM\SOFTWARE\VB-Audio\Cable`, `VBAudioCableWDM_Latency`) sur le PC de développement. Sans effet avant le redémarrage de Windows : 73 ms pour le câble seul. À remesurer ensuite avec les exemples `cable` et `latency`, et à remettre à 7168 si le son a des trous ou si rien ne change.
 - Interface plus simple, à la demande de l'utilisateur : micro à sélectionner en grand, presets en un clic, interrupteurs, conseil sur le niveau, version dans le titre et dans le nom du fichier.
+- Installation et mises à jour, sur le modèle de LUCID-TEXT. Clé de signature propre à RUSTY-MIC : partie privée dans l'environnement `release` de GitHub, avec une copie chez le mainteneur, à garder hors ligne aussi. Le dépôt devient public : sans cela, le programme ne peut pas lire ses versions.
+- Une copie plus ancienne que la 0.2.0 ne connaît pas `--quit` : l'installateur demande alors de la quitter à la main.
+- Installateur vu en démonstration seulement.
 - Pas essayé : « M'écouter », le menu de l'icône à la souris, le démarrage avec Windows, la comparaison avec OBS.
 - Les micros virtuels de Steam et d'Oculus ne relaient pas le son : ils ne remplacent pas VB-CABLE pour les essais.
 - RNNoise enlève bien un bruit de ventilateur (plus de 30 dB), mal un souffle parfaitement régulier. C'est son fonctionnement normal.
