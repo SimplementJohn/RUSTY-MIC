@@ -4,7 +4,7 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.2.0, la première. La 0.3.0 se prépare.
+- **Version publiée** : 0.3.0.
 - **À décider** : le son arrive environ 135 ms après le micro (but : 40 ms). VB-CABLE seul en prend 58. Voir plus bas.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Délai : redémarrer Windows, puis remesurer avec la réserve de VB-CABLE à 2048
@@ -18,6 +18,7 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 - Preset « Comme OBS v2 » : une voix douce était coupée. Expandeur à -50 dB, 2:1, relâchement de 250 ms. « Comme OBS » ne change pas.
 - Interface refaite : courbe de la voix en vert, jaune et rouge, pictogrammes, explication derrière un « i », tuiles du bas qui disent leur état en toutes lettres.
 - Fermer la fenêtre laisse une mini-fenêtre toujours visible dans le coin. Elle ne prend pas le clavier. Le menu de l'icône la désactive.
+- 0.3.0 publiée.
 - Des idées de noms dans `NOM.md`. Rien n'est décidé.
 
 ## 2026-12-29
