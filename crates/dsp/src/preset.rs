@@ -60,6 +60,17 @@ pub fn built_in() -> Vec<Preset> {
                 limiter(-6.),
             ],
         ),
+        // For a soft voice: the expander starts lower, does less and lets go later.
+        preset(
+            "Comme OBS v2",
+            &[
+                Filter::Noise,
+                equalizer(0., 0., 0.),
+                compressor(10., -18., 6., 60., 0.),
+                expander(2., -50., 250.),
+                limiter(-6.),
+            ],
+        ),
         preset(
             "Naturel",
             &[Filter::Noise, compressor(2., -20., 10., 120., 2.), limiter(-3.)],

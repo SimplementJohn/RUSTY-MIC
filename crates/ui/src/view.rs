@@ -21,6 +21,7 @@ use crate::{
     icons,
     meter::Meters,
     preset_name, theme,
+    tile::Tile,
 };
 
 /// The page of VB-CABLE. Its author asks that programs which need it name where it comes from.
@@ -547,57 +548,97 @@ impl MainView {
                 }
                 menu
             });
-        let (is_muted, is_bypassed, is_listening) = (model.is_muted, model.is_bypassed, model.is_listening);
+        let (is_bypassed, is_listening) = (model.is_bypassed, model.is_listening);
+        let words = |french, english| tr(french, english).to_owned();
+        let microphone = mute_tile(model).flex_1().on_click(cx.listener(|this, _, _, cx| {
+            this.model.update(cx, |model, cx| model.set_muted(!model.is_muted, cx));
+        }));
+        let filters = Tile {
+            id: "bypass",
+            icon: icons::sliders(),
+            name: tr("Filtres", "Filters"),
+            state: if is_bypassed {
+                words("Coupés : votre voix brute", "Off: your voice as it is")
+            } else {
+                words("Actifs", "On")
+            },
+            colour: if is_bypassed { theme::warning() } else { theme::good() },
+            is_on: !is_bypassed,
+        };
+        let filters = filters
+            .button()
+            .flex_1()
+            .tooltip(tr(
+                "Pour comparer avec et sans les filtres",
+                "To compare with and without the filters",
+            ))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.model.update(cx, |model, cx| model.set_bypassed(!is_bypassed, cx));
+            }));
+        let listen = Tile {
+            id: "listen",
+            icon: icons::headphones(),
+            name: tr("M'écouter", "Listen to myself"),
+            state: match &headphones {
+                None => words("Aucun casque", "No headphones"),
+                Some(name) if is_listening => name.clone(),
+                Some(_) => words("Arrêté", "Off"),
+            },
+            colour: if is_listening { theme::accent() } else { theme::faint() },
+            is_on: is_listening,
+        };
+        let listen = listen
+            .button()
+            .flex_1()
+            .disabled(headphones.is_none())
+            .tooltip(format!(
+                "{} {}",
+                tr(
+                    "Au casque, sinon le micro s'entend lui-même :",
+                    "With headphones, else the microphone hears itself:"
+                ),
+                headphones.unwrap_or_default()
+            ))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.model
+                    .update(cx, |model, cx| model.set_listening(!is_listening, cx));
+            }));
         div()
             .flex()
+            .flex_none()
             .items_center()
-            .gap(px(8.))
+            .gap(px(10.))
+            .child(microphone)
+            .child(filters)
             .child(
-                Button::new("mute")
-                    .icon(icons::microphone(is_muted))
-                    .label(if is_muted {
-                        tr("Rétablir", "Unmute")
-                    } else {
-                        tr("Couper", "Mute")
-                    })
-                    .when(is_muted, |button| button.danger())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model.update(cx, |model, cx| model.set_muted(!is_muted, cx));
-                    })),
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(listen)
+                    .child(choose),
             )
-            .child(
-                Button::new("bypass")
-                    .label(tr("Sans filtre", "Without filters"))
-                    .selected(is_bypassed)
-                    .tooltip(tr(
-                        "Pour comparer avec et sans les filtres",
-                        "To compare with and without the filters",
-                    ))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model.update(cx, |model, cx| model.set_bypassed(!is_bypassed, cx));
-                    })),
-            )
-            .child(
-                Button::new("listen")
-                    .icon(icons::headphones())
-                    .label(tr("M'écouter", "Listen"))
-                    .selected(is_listening)
-                    .disabled(headphones.is_none())
-                    .tooltip(format!(
-                        "{} {}",
-                        tr(
-                            "Au casque, sinon le micro s'entend lui-même :",
-                            "With headphones, else the microphone hears itself:"
-                        ),
-                        headphones.unwrap_or_default()
-                    ))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model
-                            .update(cx, |model, cx| model.set_listening(!is_listening, cx));
-                    })),
-            )
-            .child(choose)
     }
+}
+
+/// Of both windows.
+pub(crate) fn mute_tile(model: &Model) -> Button {
+    let is_muted = model.is_muted;
+    Tile {
+        id: "mute",
+        icon: icons::microphone(is_muted),
+        name: tr("Micro", "Microphone"),
+        state: if is_muted {
+            tr("Coupé : on ne vous entend pas", "Muted: nobody hears you").to_owned()
+        } else {
+            tr("Ouvert", "Open").to_owned()
+        },
+        colour: if is_muted { theme::danger() } else { theme::good() },
+        is_on: !is_muted,
+    }
+    .button()
 }
 
 /// A word above something.
@@ -620,6 +661,10 @@ fn labelled(name: &'static str, child: impl IntoElement) -> Div {
 /// What a preset is for.
 fn about(name: &str) -> &'static str {
     match name {
+        "Comme OBS v2" => tr(
+            "Comme OBS, sans couper une voix douce",
+            "Like OBS, without cutting a soft voice",
+        ),
         "Comme OBS" => tr("Les réglages habituels d'OBS", "The usual settings of OBS"),
         "Naturel" => tr("Votre voix, à peine corrigée", "Your voice, hardly changed"),
         "Appel" => tr(

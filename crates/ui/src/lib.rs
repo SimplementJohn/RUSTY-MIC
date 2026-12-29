@@ -11,6 +11,7 @@ mod settings;
 #[cfg(test)]
 mod tests;
 pub mod theme;
+mod tile;
 mod updates;
 mod view;
 

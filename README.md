@@ -20,7 +20,7 @@
 > **Status: early.** This is version 0.2. The sound arrives about 135 ms late, more than we want: see [Limitations](#limitations). [Say what goes wrong](https://github.com/SimplementJohn/RUSTY-MIC/issues).
 
 - **Filters as in OBS**: noise suppression (RNNoise), 3-band equalizer, compressor, expander, limiter. In any order, each one on or off.
-- **Presets**: seven to start with, and your own. Save, rename, duplicate, import, export: each one is a small JSON file.
+- **Presets**: eight to start with, and your own. Save, rename, duplicate, import, export: each one is a small JSON file.
 - **Near the clock**: closing the window leaves the filters running. A click on the icon shows the levels, the preset and the mute button.
 - **For each microphone** its own filters.
 - **Private**: the sound never leaves your computer. No account, no telemetry.

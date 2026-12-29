@@ -1,20 +1,17 @@
 //! The small window that the icon near the clock opens.
 
 use gpui_kit::{
-    component::{
-        button::{Button, ButtonVariants as _},
-        menu::DropdownMenu as _,
-    },
+    component::{button::Button, menu::DropdownMenu as _},
     prelude::*,
     *,
 };
 use win::i18n::tr;
 
 use crate::{
-    Model, icons,
+    Model,
     meter::Meters,
     preset_name, theme,
-    view::{in_words, preset_menu},
+    view::{in_words, mute_tile, preset_menu},
 };
 
 pub struct Panel {
@@ -33,7 +30,7 @@ pub enum PanelEvent {
 impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
-    pub const SIZE: Size<Pixels> = size(px(330.), px(262.));
+    pub const SIZE: Size<Pixels> = size(px(330.), px(286.));
 
     pub fn new(model: Entity<Model>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut was_active = false;
@@ -57,7 +54,7 @@ impl Render for Panel {
         let model = self.model.read(cx);
         let (colour, state) = in_words(model);
         let name = model.microphone().map(|device| device.name.clone()).unwrap_or_default();
-        let (is_muted, preset) = (model.is_muted, preset_name(model.preset()));
+        let preset = preset_name(model.preset());
         let has_changes = model.has_changes();
         let output = model.output_name();
         let this = self.model.clone();
@@ -113,23 +110,12 @@ impl Render for Panel {
                 div()
                     .flex()
                     .gap(px(8.))
-                    .child(
-                        Button::new("mute")
-                            .flex_1()
-                            .icon(icons::microphone(is_muted))
-                            .label(if is_muted {
-                                tr("Rétablir", "Unmute")
-                            } else {
-                                tr("Couper", "Mute")
-                            })
-                            .when(is_muted, |button| button.danger())
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.model.update(cx, |model, cx| model.set_muted(!is_muted, cx));
-                            })),
-                    )
+                    .child(mute_tile(model).flex_1().on_click(cx.listener(|this, _, _, cx| {
+                        this.model.update(cx, |model, cx| model.set_muted(!model.is_muted, cx));
+                    })))
                     .child(
                         Button::new("open")
-                            .flex_1()
+                            .h(px(54.))
                             .label(tr("Réglages", "Settings"))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::WantsWindow))),
                     ),

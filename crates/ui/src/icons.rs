@@ -17,3 +17,7 @@ pub fn headphones() -> Icon {
 pub fn trash() -> Icon {
     Icon::empty().data(include_bytes!("../assets/trash.svg"))
 }
+
+pub fn sliders() -> Icon {
+    Icon::empty().data(include_bytes!("../assets/sliders-horizontal.svg"))
+}

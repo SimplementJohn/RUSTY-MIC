@@ -65,6 +65,7 @@ impl EventEmitter<ModelEvent> for Model {}
 pub fn preset_name(name: &str) -> String {
     let english = match name {
         "Comme OBS" => "Like OBS",
+        "Comme OBS v2" => "Like OBS v2",
         "Naturel" => "Natural",
         "Appel" => "Call",
         "Pièce bruyante" => "Noisy room",
