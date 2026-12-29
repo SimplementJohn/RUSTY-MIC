@@ -1,0 +1,18 @@
+[package]
+name = "win"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+log.workspace = true
+raw-window-handle.workspace = true
+windows.workspace = true
+
+[lints]
+workspace = true

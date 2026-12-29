@@ -1,0 +1,512 @@
+//! The main window.
+
+use dsp::built_in;
+use gpui_kit::{
+    component::{
+        Disableable as _, IconName, Selectable as _, WindowExt as _,
+        button::{Button, ButtonVariants as _},
+        menu::{DropdownMenu as _, PopupMenu, PopupMenuItem},
+        notification::Notification,
+    },
+    prelude::*,
+    *,
+};
+use win::i18n::tr;
+
+use crate::{
+    Condition, Model, ModelEvent,
+    controls::Controls,
+    dialogs,
+    filters::{FilterList, Selected},
+    icons,
+    meter::Meters,
+    preset_name, theme,
+};
+
+/// The page of VB-CABLE. Its author asks that programs which need it name where it comes from.
+pub const CABLE_PAGE: &str = "https://vb-audio.com/Cable/";
+
+pub struct MainView {
+    model: Entity<Model>,
+    filters: Entity<FilterList>,
+    controls: Entity<Controls>,
+    meters: Entity<Meters>,
+    _events: [Subscription; 3],
+}
+
+/// Of the condition: its colour and its words.
+pub(crate) fn in_words(model: &Model) -> (Rgba, String) {
+    let words = |french: &str, english: &str| tr(french, english).to_owned();
+    match model.condition() {
+        Condition::Works if model.is_muted => (theme::danger(), words("Micro coupé", "Muted")),
+        Condition::Works if model.is_bypassed => (theme::warning(), words("Sans filtre", "Without filters")),
+        Condition::Works | Condition::Demo => (
+            theme::good(),
+            words("Le micro est filtré", "The microphone is filtered"),
+        ),
+        Condition::Starting => (theme::warning(), words("Démarrage…", "Starting…")),
+        Condition::NoMicrophone => (
+            theme::danger(),
+            words("Micro introuvable : branchez-le", "No microphone: plug it in"),
+        ),
+        Condition::NoCable => (theme::danger(), words("Micro virtuel absent", "No virtual microphone")),
+        Condition::Waits(_) => (
+            theme::warning(),
+            words(
+                "Appareil occupé ou débranché, nouvel essai…",
+                "Device busy or unplugged, trying again…",
+            ),
+        ),
+    }
+}
+
+/// The presets of the program, then those of the user.
+pub(crate) fn preset_menu(model: &Entity<Model>, mut menu: PopupMenu, cx: &mut App) -> PopupMenu {
+    let (current, mine) = {
+        let model = model.read(cx);
+        let mine: Vec<String> = model.presets.iter().map(|preset| preset.name.clone()).collect();
+        (model.preset().to_owned(), mine)
+    };
+    let ours = built_in().into_iter().map(|preset| preset.name).collect();
+    for names in [ours, mine] {
+        if names.is_empty() {
+            continue;
+        }
+        if !menu.is_empty() {
+            menu = menu.separator();
+        }
+        for name in names {
+            let model = model.clone();
+            let item = PopupMenuItem::new(preset_name(&name))
+                .checked(name == current)
+                .on_click(move |_, _, cx| model.update(cx, |model, cx| model.ask_for_preset(name.clone(), cx)));
+            menu = menu.item(item);
+        }
+    }
+    menu.scrollable(true).max_h(px(420.))
+}
+
+impl MainView {
+    pub fn new(model: Entity<Model>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let filters = cx.new(|cx| FilterList::new(model.clone(), cx));
+        let controls = cx.new(|cx| Controls::new(model.clone(), window, cx));
+        let meters = cx.new(|cx| Meters::new(model.clone(), false, cx));
+        let events = [
+            cx.observe(&model, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&model, window, |this, _, event, window, cx| match event {
+                ModelEvent::AsksFor(name) => this.ask_for_preset(name.clone(), window, cx),
+                ModelEvent::Failed(text) => window.push_notification(Notification::error(text.clone()), cx),
+                ModelEvent::Replaced => {}
+            }),
+            cx.subscribe_in(&filters, window, |this, _, Selected(index), window, cx| {
+                this.controls
+                    .update(cx, |controls, cx| controls.show(*index, window, cx));
+            }),
+        ];
+        let first = filters.read(cx).selected(cx);
+        controls.update(cx, |controls, cx| controls.show(first, window, cx));
+        if let Some(name) = model.read(cx).asked.clone() {
+            // The question came from the panel, before this window. Its dialogs exist after the first frame.
+            cx.on_next_frame(window, move |this, window, cx| {
+                this.ask_for_preset(name.clone(), window, cx)
+            });
+        }
+        Self {
+            model,
+            filters,
+            controls,
+            meters,
+            _events: events,
+        }
+    }
+
+    pub fn filter_list(&self) -> &Entity<FilterList> {
+        &self.filters
+    }
+
+    fn ask_for_preset(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
+        let model = self.model.clone();
+        let current = preset_name(self.model.read(cx).preset());
+        dialogs::ask(
+            tr("Perdre les changements ?", "Lose the changes?"),
+            format!(
+                "{} « {current} » {}",
+                tr("Les réglages de", "The settings of"),
+                tr(
+                    "ont changé et ne sont pas enregistrés.",
+                    "have changed and are not saved."
+                ),
+            ),
+            tr("Continuer sans enregistrer", "Go on without saving"),
+            move |cx| model.update(cx, |model, cx| model.use_preset(&name, cx)),
+            window,
+            cx,
+        );
+    }
+
+    /// Under the name it has, or as a new one: the presets of the program stay as they are.
+    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.model.read(cx).is_built_in() {
+            self.save_as(window, cx);
+        } else {
+            self.model.update(cx, |model, cx| model.save_preset(cx));
+        }
+    }
+
+    fn save_as(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let model = self.model.clone();
+        let first = self.model.read(cx).free_name();
+        dialogs::ask_name(
+            tr("Nom du preset", "Name of the preset"),
+            tr("Enregistrer", "Save"),
+            first,
+            move |name, cx| model.update(cx, |model, cx| model.save_preset_as(name, cx)),
+            window,
+            cx,
+        );
+    }
+
+    fn rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let model = self.model.clone();
+        let first = self.model.read(cx).preset().to_owned();
+        dialogs::ask_name(
+            tr("Nouveau nom", "New name"),
+            tr("Renommer", "Rename"),
+            first,
+            move |name, cx| model.update(cx, |model, cx| model.rename_preset(name, cx)),
+            window,
+            cx,
+        );
+    }
+
+    fn delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let model = self.model.clone();
+        let name = self.model.read(cx).preset().to_owned();
+        dialogs::ask(
+            tr("Supprimer ce preset ?", "Delete this preset?"),
+            format!("« {name} »"),
+            tr("Supprimer", "Delete"),
+            move |cx| model.update(cx, |model, cx| model.delete_preset(cx)),
+            window,
+            cx,
+        );
+    }
+
+    fn import(&mut self, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            _ = this.update(cx, |this, cx| {
+                this.model.update(cx, |model, cx| model.import_preset(path, cx))
+            });
+        })
+        .detach();
+    }
+
+    fn export(&mut self, cx: &mut Context<Self>) {
+        let name = format!("{}.json", preset_name(self.model.read(cx).preset()));
+        let folder = std::env::var_os("USERPROFILE")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_default();
+        let path = cx.prompt_for_new_path(&folder, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = path.await else { return };
+            _ = this.update(cx, |this, cx| {
+                this.model.update(cx, |model, cx| model.export_preset(path, cx))
+            });
+        })
+        .detach();
+    }
+
+    fn devices(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.model.read(cx);
+        let name = model.microphone().map_or_else(
+            || tr("Choisir un micro", "Choose a microphone").to_owned(),
+            |device| device.name.clone(),
+        );
+        let this = self.model.clone();
+        let microphone = Button::new("microphone")
+            .icon(IconName::Mic)
+            .label(name)
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, cx| {
+                let model = this.read(cx);
+                let current = model.microphone().map(|device| device.id.clone());
+                for device in &model.microphones {
+                    let (this, id) = (this.clone(), device.id.clone());
+                    let item = PopupMenuItem::new(device.name.clone())
+                        .checked(current.as_ref() == Some(&device.id))
+                        .on_click(move |_, _, cx| this.update(cx, |model, cx| model.set_microphone(id.clone(), cx)));
+                    menu = menu.item(item);
+                }
+                menu
+            });
+        let output = model.cable.as_ref().map(|cable| cable.output.name.clone());
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .min_w_0()
+            .child(microphone)
+            .children(output.map(|name| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .min_w_0()
+                    .text_color(theme::faint())
+                    .child("→")
+                    .child(div().truncate().child(name))
+            }))
+    }
+
+    fn preset_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.model.read(cx);
+        let (has_changes, is_built_in) = (model.has_changes(), model.is_built_in());
+        let name = preset_name(model.preset());
+        let this = self.model.clone();
+        let presets = Button::new("preset")
+            .label(if has_changes { format!("{name} •") } else { name })
+            .dropdown_caret(true)
+            .when(has_changes, |button| {
+                button.tooltip(tr("Changements non enregistrés", "Changes that are not saved"))
+            })
+            .dropdown_menu(move |menu, _, cx| preset_menu(&this, menu, cx));
+        let view = cx.entity();
+        let more = Button::new("more")
+            .ghost()
+            .icon(IconName::Ellipsis)
+            .accessibility_label(tr("Gérer les presets", "Manage the presets"))
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                type Action = fn(&mut MainView, &mut Window, &mut Context<MainView>);
+                let item = |text: &'static str, is_enabled: bool, action: Action| {
+                    let view = view.clone();
+                    PopupMenuItem::new(text)
+                        .disabled(!is_enabled)
+                        .on_click(move |_, window, cx| view.update(cx, |view, cx| action(view, window, cx)))
+                };
+                menu.item(item(tr("Enregistrer sous…", "Save as…"), true, Self::save_as))
+                    .item(item(tr("Dupliquer", "Duplicate"), true, |view, _, cx| {
+                        view.model.update(cx, |model, cx| model.duplicate_preset(cx));
+                    }))
+                    .item(item(tr("Renommer…", "Rename…"), !is_built_in, Self::rename))
+                    .item(item(tr("Supprimer…", "Delete…"), !is_built_in, Self::delete))
+                    .separator()
+                    .item(item(tr("Importer…", "Import…"), true, |view, _, cx| {
+                        view.import(cx)
+                    }))
+                    .item(item(tr("Exporter…", "Export…"), true, |view, _, cx| {
+                        view.export(cx)
+                    }))
+            });
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(6.))
+            .child(presets)
+            .child(
+                Button::new("save")
+                    .primary()
+                    .label(tr("Enregistrer", "Save"))
+                    .disabled(!has_changes)
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+            )
+            .child(more)
+    }
+
+    /// What is missing before other programs hear the filtered microphone.
+    fn notice(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let model = self.model.read(cx);
+        let strip = |text: String, button: Button| {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.))
+                .p(px(12.))
+                .rounded(px(6.))
+                .bg(theme::selected())
+                .child(div().flex_1().min_w_0().child(text))
+                .child(button)
+        };
+        if model.condition() == Condition::NoCable {
+            let text = tr(
+                "Il manque le micro virtuel : VB-CABLE, un donationware de VB-Audio (www.vb-cable.com). Installez-le en \
+                 administrateur, puis redémarrez Windows.",
+                "The virtual microphone is missing: VB-CABLE, a donationware by VB-Audio (www.vb-cable.com). Install it \
+                 as administrator, then restart Windows.",
+            );
+            let button = Button::new("cable")
+                .primary()
+                .label(tr("Ouvrir la page", "Open the page"))
+                .on_click(|_, _, _| win::window::open_url(CABLE_PAGE));
+            return Some(strip(text.to_owned(), button));
+        }
+        let name = model.wanted_name()?;
+        let text = format!(
+            "{} « {name} » {}",
+            tr("Nommer le micro virtuel", "Name the virtual microphone"),
+            tr(
+                "pour le reconnaître dans vos autres programmes. Windows demandera votre accord.",
+                "to recognise it in your other programs. Windows will ask you first."
+            )
+        );
+        let button = Button::new("rename-cable")
+            .label(tr("Renommer", "Rename"))
+            .loading(model.is_renaming)
+            .on_click(cx.listener(|this, _, _, cx| this.model.update(cx, |model, cx| model.rename_cable(cx))));
+        Some(strip(text, button))
+    }
+
+    fn foot(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.model.read(cx);
+        let (colour, state) = in_words(model);
+        let detail = match model.condition() {
+            Condition::Waits(reason) => Some(reason),
+            _ => None,
+        };
+        let headphones = model.headphones().map(|device| device.name.clone());
+        let this = self.model.clone();
+        let choose = Button::new("headphones")
+            .ghost()
+            .icon(IconName::ChevronDown)
+            .accessibility_label(tr("Choisir le casque", "Choose the headphones"))
+            .disabled(headphones.is_none())
+            .dropdown_menu_with_anchor(Anchor::BottomRight, move |mut menu, _, cx| {
+                let model = this.read(cx);
+                let current = model.headphones().map(|device| device.id.clone());
+                for device in &model.speakers {
+                    let (this, id) = (this.clone(), device.id.clone());
+                    let item = PopupMenuItem::new(device.name.clone())
+                        .checked(current.as_ref() == Some(&device.id))
+                        .on_click(move |_, _, cx| this.update(cx, |model, cx| model.set_headphones(id.clone(), cx)));
+                    menu = menu.item(item);
+                }
+                menu
+            });
+        let (is_muted, is_bypassed, is_listening) = (model.is_muted, model.is_bypassed, model.is_listening);
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(
+                Button::new("mute")
+                    .icon(icons::microphone(is_muted))
+                    .label(if is_muted {
+                        tr("Rétablir", "Unmute")
+                    } else {
+                        tr("Couper", "Mute")
+                    })
+                    .when(is_muted, |button| button.danger())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.update(cx, |model, cx| model.set_muted(!is_muted, cx));
+                    })),
+            )
+            .child(
+                Button::new("bypass")
+                    .label(tr("Sans filtre", "Without filters"))
+                    .selected(is_bypassed)
+                    .tooltip(tr(
+                        "Pour comparer avec et sans les filtres",
+                        "To compare with and without the filters",
+                    ))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model.update(cx, |model, cx| model.set_bypassed(!is_bypassed, cx));
+                    })),
+            )
+            .child(
+                Button::new("listen")
+                    .icon(icons::headphones())
+                    .label(tr("M'écouter", "Listen"))
+                    .selected(is_listening)
+                    .disabled(headphones.is_none())
+                    .tooltip(format!(
+                        "{} {}",
+                        tr(
+                            "Au casque, sinon le micro s'entend lui-même :",
+                            "With headphones, else the microphone hears itself:"
+                        ),
+                        headphones.unwrap_or_default()
+                    ))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.model
+                            .update(cx, |model, cx| model.set_listening(!is_listening, cx));
+                    })),
+            )
+            .child(choose)
+            .child(div().flex_1())
+            .child(
+                div()
+                    .id("state")
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().size(px(9.)).rounded_full().bg(colour))
+                    .child(state)
+                    .when_some(detail, |this, detail| {
+                        this.tooltip(move |window, cx| {
+                            component::tooltip::Tooltip::new(detail.clone()).build(window, cx)
+                        })
+                    }),
+            )
+    }
+}
+
+fn card() -> Div {
+    div()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(theme::card_border())
+        .bg(theme::card())
+}
+
+impl Render for MainView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .p(px(16.))
+            .bg(theme::ground())
+            .text_color(theme::text())
+            .font_family(theme::FONT)
+            .text_size(px(14.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(16.))
+                    .child(self.devices(cx))
+                    .child(self.preset_bar(cx)),
+            )
+            .children(self.notice(cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(12.))
+                    .child(card().w(px(230.)).flex_none().p(px(10.)).child(self.filters.clone()))
+                    .child(
+                        card()
+                            .id("settings")
+                            .flex_1()
+                            .min_w_0()
+                            .p(px(18.))
+                            .overflow_y_scroll()
+                            .child(self.controls.clone()),
+                    )
+                    .child(card().flex_none().p(px(12.)).child(self.meters.clone())),
+            )
+            .child(self.foot(cx))
+    }
+}

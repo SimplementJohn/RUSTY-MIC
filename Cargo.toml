@@ -1,0 +1,69 @@
+[workspace]
+members = ["crates/app", "crates/audio", "crates/dsp", "crates/ui", "crates/win"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+publish = false
+repository = "https://github.com/SimplementJohn/RUSTY-MIC"
+
+[workspace.dependencies]
+log = "0.4"
+gpui-kit = "=1.1.0"
+nnnoiseless = { version = "0.5", default-features = false }
+raw-window-handle = "0.6"
+rtrb = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+wasapi = "0.29"
+# The version WASAPI uses: it starts COM.
+windows-core = "0.101"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+audio = { path = "crates/audio" }
+dsp = { path = "crates/dsp" }
+ui = { path = "crates/ui" }
+win = { path = "crates/win" }
+
+[workspace.lints.clippy]
+todo = "warn"
+dbg_macro = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+
+# Sound that does not arrive in time is heard as a crackle, also in a debug build.
+[profile.dev.package.dsp]
+opt-level = 2
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true

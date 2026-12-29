@@ -1,0 +1,5 @@
+# LF everywhere, also on Windows checkouts, so that rustfmt and the CI scripts see the same bytes.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.pack binary

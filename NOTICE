@@ -1,0 +1,34 @@
+RUSTY-MIC
+Copyright (c) 2026 RUSTY-MIC contributors, MIT license (see LICENSE)
+
+This file names the projects that parts of this repository come from.
+
+
+LUCID-TEXT and RUSTY-RDC
+========================
+
+https://github.com/SimplementJohn/LUCID-TEXT and https://github.com/SimplementJohn/RUSTY-RDC, by the same author, MIT.
+
+- crates/win: address.rs, registry.rs, shell.rs, single_instance.rs, window.rs
+- crates/app/build.rs, crates/app/assets/icon/app.rc, crates/app/src/mailbox.rs
+- .github/workflows, deny.toml, AGENTS.md, CLAUDE.md, GUARDRAILS.md, docs/decisions/0000-template.md
+
+
+rusty-teams
+===========
+
+https://github.com/danieldaeschle/rusty-teams, Copyright (c) 2026 Daniel Däschle, MIT.
+
+- scripts/window-shot.ps1, and the structure of the workflows and documents above
+
+
+Lucide
+======
+
+https://lucide.dev: the icons in crates/ui/assets. See crates/ui/assets/LICENSE-LUCIDE.
+
+
+VB-CABLE
+========
+
+VB-CABLE is a donationware by VB-Audio, www.vb-cable.com. It is not part of this repository.

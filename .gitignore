@@ -1,0 +1,5 @@
+/target
+Thumbs.db
+*.log
+*.pdb
+__pycache__/

@@ -1,0 +1,28 @@
+[package]
+name = "app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "rusty-mic"
+path = "src/main.rs"
+
+[lib]
+doctest = false
+
+[dependencies]
+audio.workspace = true
+gpui-kit.workspace = true
+log.workspace = true
+ui.workspace = true
+win.workspace = true
+
+[build-dependencies]
+embed-resource = "3"
+
+[lints]
+workspace = true
