@@ -13,7 +13,7 @@ No dates. The boxes are ticked once the code is there and was tried in the progr
 - [ ] Two hours without a gap, a microphone unplugged and plugged in again, sleep
 - [ ] Same settings, same sound as in OBS
 - [ ] Installs itself for the current user, and uninstalls: the cable gets its name back
-- [ ] Updates from GitHub, signed
+- [x] Updates from GitHub, signed
 
 ## Later
 

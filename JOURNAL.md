@@ -9,7 +9,7 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Délai : redémarrer Windows, puis remesurer avec la réserve de VB-CABLE à 2048
   2. [ ] Essais longs : deux heures, débranchement, veille, Discord et OBS
-  3. [ ] Essayer en vrai : installation, désinstallation avec le nom rendu au câble, mise à jour depuis une version installée
+  3. [ ] Essayer en vrai : désinstallation avec le nom rendu au câble, bouton « Redémarrer » après une mise à jour
 
 ## 2026-12-30
 
@@ -20,6 +20,7 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 - Fermer la fenêtre laisse une mini-fenêtre toujours visible dans le coin. Elle ne prend pas le clavier. Le menu de l'icône la désactive.
 - 0.3.0 publiée. Première vraie mise à jour, chez l'utilisateur : la 0.2.0 installée s'est remplacée par la 0.3.0 en dix secondes. Mais l'ancienne tournait encore, et chaque relance rouvrait sa fenêtre : rien n'avait l'air nouveau.
 - 0.3.1 : lancer une version plus récente ferme l'ancienne et prend sa place. La mini-fenêtre propose aussi « Redémarrer ». « Débranché » au lieu de « Ouvert » quand le micro manque.
+- 0.3.1 publiée et installée en vrai par-dessus la 0.3.0, avec `--install --quiet` : ancienne fermée, réglages identiques, application relancée. Une 0.3.1 lancée pendant que la 0.3.0 tournait l'a bien remplacée.
 - Des idées de noms dans `NOM.md`. Rien n'est décidé.
 
 ## 2026-12-29
