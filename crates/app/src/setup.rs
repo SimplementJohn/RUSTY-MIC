@@ -68,7 +68,7 @@ fn code(result: io::Result<()>) -> ExitCode {
 }
 
 /// Whether one was running. It holds its file and the microphone, so nothing is changed before its end.
-fn close_running() -> io::Result<bool> {
+pub(crate) fn close_running() -> io::Result<bool> {
     match single_instance::stop(PROGRAM, &[arguments::QUIT.to_owned()], PATIENCE) {
         Stop::Absent => Ok(false),
         Stop::Ended => Ok(true),

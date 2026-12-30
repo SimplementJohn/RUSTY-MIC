@@ -15,13 +15,14 @@ use crate::{
     Model,
     curve::Curve,
     icons, info, preset_name, theme,
+    updates::State,
     view::{in_words, mute_tile, preset_menu},
 };
 
 pub struct Panel {
     model: Entity<Model>,
     curve: Entity<Curve>,
-    _events: [Subscription; 2],
+    _events: [Subscription; 3],
 }
 
 pub enum PanelEvent {
@@ -47,9 +48,14 @@ impl Panel {
                 cx.emit(PanelEvent::Left);
             }
         });
+        let updates = model.read(cx).updates.clone();
         Self {
             curve: cx.new(|cx| Curve::new(model.clone(), true, cx)),
-            _events: [cx.observe(&model, |_, _, cx| cx.notify()), watch],
+            _events: [
+                cx.observe(&model, |_, _, cx| cx.notify()),
+                cx.observe(&updates, |_, _, cx| cx.notify()),
+                watch,
+            ],
             model,
         }
     }
@@ -63,6 +69,13 @@ impl Render for Panel {
         let has_changes = model.has_changes();
         let output = model.output_name();
         let this = self.model.clone();
+        let updates = model.updates.clone();
+        let read = updates.read(cx);
+        // It takes the place of the name: whoever sees only this window would else stay on the old version.
+        let ready = matches!(read.strip(), Some(State::Ready(_)))
+            .then(|| read.in_words())
+            .flatten();
+        let has_update = ready.is_some();
         let tool = |id: &'static str, icon: Icon, tip: &'static str| {
             Button::new(id)
                 .ghost()
@@ -124,7 +137,22 @@ impl Render for Panel {
             .child(mute_tile(model).w_full().on_click(cx.listener(|this, _, _, cx| {
                 this.model.update(cx, |model, cx| model.set_muted(!model.is_muted, cx));
             })))
-            .children(output.map(|(name, _)| {
+            .children(ready.map(|text| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(12.))
+                    .child(div().flex_1().min_w_0().truncate().child(text))
+                    .child(
+                        Button::new("update")
+                            .primary()
+                            .xsmall()
+                            .label(tr("Redémarrer", "Restart"))
+                            .on_click(move |_, _, cx| updates.update(cx, |updates, cx| updates.go_on(cx))),
+                    )
+            }))
+            .children(output.filter(|_| !has_update).map(|(name, _)| {
                 div()
                     .flex()
                     .items_center()

@@ -26,6 +26,16 @@ pub const NAME: &str = "Rusty Mic";
 /// Of the messages between two starts, and in the list of what starts with Windows.
 const PROGRAM: &str = "RustyMic";
 
+/// Of "1.2.3". Anything else counts as nothing.
+fn is_older(version: &str, than: &str) -> bool {
+    let numbers = |text: &str| {
+        let main = text.split(['-', '+']).next().unwrap_or_default();
+        let numbers: Vec<u32> = main.split('.').map(|part| part.parse().unwrap_or(0)).collect();
+        numbers
+    };
+    numbers(version) < numbers(than)
+}
+
 pub fn version() -> &'static str {
     env!("RUSTY_MIC_VERSION")
 }
@@ -74,7 +84,15 @@ pub fn start(line: Vec<String>) -> ExitCode {
             let quits = line.iter().any(|word| word == arguments::QUIT);
             sender.send(if quits { Order::Quit } else { Order::OpenWindow });
         };
-        match single_instance::start(PROGRAM, &line, tell) {
+        // After an update, the old one may still run: it would open its own window, and nothing would look new.
+        let running = single_instance::running_version(PROGRAM);
+        if running.is_some_and(|running| is_older(&running, version()))
+            && let Err(error) = setup::close_running()
+        {
+            window::tell(NAME, &error.to_string(), false);
+            return ExitCode::FAILURE;
+        }
+        match single_instance::start(PROGRAM, version(), &line, tell) {
             Start::Sent => return ExitCode::SUCCESS,
             Start::Alone(alone) => receiver = alone,
         }
@@ -115,5 +133,23 @@ fn name_cable(id: &str, name: &str) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_older;
+
+    #[test]
+    fn only_an_older_program_makes_place() {
+        for (running, new, expected) in [
+            ("", "0.3.1", true),
+            ("0.3.1", "0.3.2", true),
+            ("0.9.0", "0.10.0", true),
+            ("0.3.1", "0.3.1", false),
+            ("0.4.0", "0.3.1", false),
+        ] {
+            assert_eq!(is_older(running, new), expected, "{running} {new}");
+        }
     }
 }

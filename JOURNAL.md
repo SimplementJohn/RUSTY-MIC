@@ -4,7 +4,7 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 
 ## Où on en est
 
-- **Version publiée** : 0.3.0.
+- **Version publiée** : 0.3.1.
 - **À décider** : le son arrive environ 135 ms après le micro (but : 40 ms). VB-CABLE seul en prend 58. Voir plus bas.
 - **Ensuite, dans l'ordre** (détail dans `ROADMAP.md`) :
   1. [ ] Délai : redémarrer Windows, puis remesurer avec la réserve de VB-CABLE à 2048
@@ -14,11 +14,12 @@ Où en est RUSTY-MIC, jour par jour. Le plus récent en premier. Les règles de 
 ## 2026-12-30
 
 - 0.2.0 publiée. Un ancien fichier mis à jour depuis GitHub avec le code du programme : signature acceptée, empreinte identique à celle publiée, l'ancien gardé à côté. Pas encore essayé depuis la fenêtre.
-- Logo de l'utilisateur, entier à toutes les tailles, même près de l'horloge : c'est son choix.
+- Logo de l'utilisateur, sans les coins noirs. Jusqu'à 32 px, le R seul : « MIC » n'y est qu'une tache.
 - Preset « Comme OBS v2 » : une voix douce était coupée. Expandeur à -50 dB, 2:1, relâchement de 250 ms. « Comme OBS » ne change pas.
 - Interface refaite : courbe de la voix en vert, jaune et rouge, pictogrammes, explication derrière un « i », tuiles du bas qui disent leur état en toutes lettres.
 - Fermer la fenêtre laisse une mini-fenêtre toujours visible dans le coin. Elle ne prend pas le clavier. Le menu de l'icône la désactive.
-- 0.3.0 publiée.
+- 0.3.0 publiée. Première vraie mise à jour, chez l'utilisateur : la 0.2.0 installée s'est remplacée par la 0.3.0 en dix secondes. Mais l'ancienne tournait encore, et chaque relance rouvrait sa fenêtre : rien n'avait l'air nouveau.
+- 0.3.1 : lancer une version plus récente ferme l'ancienne et prend sa place. La mini-fenêtre propose aussi « Redémarrer ». « Débranché » au lieu de « Ouvert » quand le micro manque.
 - Des idées de noms dans `NOM.md`. Rien n'est décidé.
 
 ## 2026-12-29

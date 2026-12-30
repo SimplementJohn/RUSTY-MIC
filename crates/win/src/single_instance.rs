@@ -13,7 +13,7 @@ use windows::{
             Threading::{CreateMutexW, OpenProcess, PROCESS_SYNCHRONIZE, ReleaseMutex, WaitForSingleObject},
         },
         UI::WindowsAndMessaging::{
-            AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW,
+            AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, FindWindowExW, GetWindowTextW,
             GetWindowThreadProcessId, HWND_MESSAGE, RegisterClassW, SMTO_ABORTIFHUNG, SendMessageTimeoutW,
             WINDOW_EX_STYLE, WINDOW_STYLE, WM_COPYDATA, WNDCLASSW,
         },
@@ -51,15 +51,20 @@ impl Drop for Receiver {
     }
 }
 
-/// `name`: of the program. `arguments`: with whole paths, because the other program runs in another folder. `received` runs
+/// `name`: of the program, `version`: for [`running_version`]. `arguments`: with whole paths, because the other program runs in another folder. `received` runs
 /// in the message loop of this thread, and must not use GPUI.
-pub fn start(name: &str, arguments: &[String], received: impl Fn(Vec<String>) + Send + 'static) -> Start {
+pub fn start(
+    name: &str,
+    version: &str,
+    arguments: &[String],
+    received: impl Fn(Vec<String>) + Send + 'static,
+) -> Start {
     // Two starts at the same moment: the second waits until the first has its window.
     let _turn = Turn::wait(name);
     if send(name, arguments) {
         Start::Sent
     } else {
-        Start::Alone(receive(name, received))
+        Start::Alone(receive(name, version, received))
     }
 }
 
@@ -139,6 +144,15 @@ pub fn stop(name: &str, arguments: &[String], patience: Duration) -> Stop {
     }
 }
 
+/// Of the program that runs. Empty before 0.3.1, which did not say it.
+pub fn running_version(name: &str) -> Option<String> {
+    let first = find(name)?;
+    let mut text = [0; 64];
+    // SAFETY: the length goes with the buffer. Windows answers for the other program, which is not asked.
+    let length = unsafe { GetWindowTextW(first, &mut text) };
+    Some(String::from_utf16_lossy(&text[..usize::try_from(length).unwrap_or(0)]))
+}
+
 fn send(name: &str, arguments: &[String]) -> bool {
     find(name).is_some_and(|first| send_to(first, arguments))
 }
@@ -180,7 +194,7 @@ fn send_to(first: HWND, arguments: &[String]) -> bool {
     answer == FORMAT
 }
 
-fn receive(name: &str, received: impl Fn(Vec<String>) + Send + 'static) -> Option<Receiver> {
+fn receive(name: &str, version: &str, received: impl Fn(Vec<String>) + Send + 'static) -> Option<Receiver> {
     let class = HSTRING::from(name);
     // SAFETY: the name lives during both calls, and the procedure as long as the process. Registering twice only fails.
     let window = unsafe {
@@ -192,7 +206,7 @@ fn receive(name: &str, received: impl Fn(Vec<String>) + Send + 'static) -> Optio
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
             &class,
-            PCWSTR::null(),
+            &HSTRING::from(version),
             WINDOW_STYLE(0),
             0,
             0,
@@ -257,7 +271,7 @@ mod tests {
     fn child() {
         let Ok(name) = std::env::var(CHILD) else { return };
         let (sender, received) = mpsc::channel();
-        let Start::Alone(Some(_receiver)) = start(&name, &[], move |line| sender.send(line).unwrap()) else {
+        let Start::Alone(Some(_receiver)) = start(&name, "1.2.3", &[], move |line| sender.send(line).unwrap()) else {
             panic!("somebody else answers");
         };
         let mut message = MSG::default();
@@ -304,7 +318,8 @@ mod tests {
         let first = thread::spawn({
             let name = name.clone();
             move || {
-                let Start::Alone(Some(receiver)) = start(&name, &[], move |line| sender.send(line).unwrap()) else {
+                let Start::Alone(Some(receiver)) = start(&name, "1.2.3", &[], move |line| sender.send(line).unwrap())
+                else {
                     panic!("somebody else answers");
                 };
                 ready.send(()).unwrap();
@@ -322,16 +337,18 @@ mod tests {
             }
         });
         is_ready.recv().unwrap();
+        assert_eq!(running_version(&name).as_deref(), Some("1.2.3"));
         for line in [
             vec![],
             vec!["C:\\dossier é\\a.md".to_owned(), String::new(), "--demo".to_owned()],
         ] {
-            assert!(matches!(start(&name, &line, |_| {}), Start::Sent));
+            assert!(matches!(start(&name, "", &line, |_| {}), Start::Sent));
             assert_eq!(received.recv().unwrap(), line);
         }
         stop.send(()).unwrap();
         first.join().unwrap();
         // Nobody is there any more.
-        assert!(matches!(start(&name, &[], |_| {}), Start::Alone(Some(_))));
+        assert_eq!(running_version(&name), None);
+        assert!(matches!(start(&name, "1.2.3", &[], |_| {}), Start::Alone(Some(_))));
     }
 }

@@ -626,16 +626,25 @@ impl MainView {
 /// Of both windows.
 pub(crate) fn mute_tile(model: &Model) -> Button {
     let is_muted = model.is_muted;
+    let is_missing = model.condition() == Condition::NoMicrophone;
     Tile {
         id: "mute",
         icon: icons::microphone(is_muted),
         name: tr("Micro", "Microphone"),
         state: if is_muted {
             tr("Coupé : on ne vous entend pas", "Muted: nobody hears you").to_owned()
+        } else if is_missing {
+            tr("Débranché", "Unplugged").to_owned()
         } else {
             tr("Ouvert", "Open").to_owned()
         },
-        colour: if is_muted { theme::danger() } else { theme::good() },
+        colour: if is_muted {
+            theme::danger()
+        } else if is_missing {
+            theme::faint()
+        } else {
+            theme::good()
+        },
         is_on: !is_muted,
     }
     .button()
